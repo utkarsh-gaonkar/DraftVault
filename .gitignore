@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# builds
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# env / secrets
+.env
+.env*.local
+*.pem
+
+# editor / OS (keep JetBrains agent evidence committed per hackathon rules)
+!.idea/
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/shelf/
+.DS_Store
+
+# logs / test output
+npm-debug.log*
+yarn-error.log*
+coverage/
+.playwright-cli/

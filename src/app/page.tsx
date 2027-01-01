@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { CHAMPIONS } from "@/data/catalog";
 import { db } from "@/db";
-import { matches, players, teams } from "@/db/schema";
+import { matches, teams } from "@/db/schema";
 import { seedIfNeeded } from "@/db/seed";
-import { Chip, KV, Panel } from "@/components/ui";
+import { Chip, Panel } from "@/components/ui";
 import { NewSeriesForm } from "@/components/NewSeries";
 import { listSeries } from "@/lib/repo";
 
@@ -11,167 +11,161 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   await seedIfNeeded();
-  const [rows, allTeams, ms, roster] = await Promise.all([
+  const [rows, teamRows, matchRows] = await Promise.all([
     listSeries(),
     db.select().from(teams),
     db.select({ id: matches.id }).from(matches),
-    db.select({ id: players.id }).from(players),
   ]);
-  const ourTeam = allTeams.find((t) => t.isUs) ?? allTeams[0];
-  const active = rows.filter((r) => r.status !== "archived");
+  const allTeams = [
+    ...new Map(teamRows.sort((a, b) => a.id - b.id).map((team) => [team.tag, team])).values(),
+  ];
+  const ourTeam = allTeams.find((team) => team.isUs) ?? allTeams[0];
+  const active = rows.filter((row) => row.status !== "archived");
+  const groupedBoards = new Map<string, (typeof active)[number]>();
+
+  for (const board of active) {
+    const key = JSON.stringify([
+      board.label,
+      board.ourTeam?.tag,
+      board.oppTeam?.tag,
+      board.format,
+      board.status,
+      board.state.activeGame,
+      board.state.seriesScore.us,
+      board.state.seriesScore.them,
+      board.turnCount,
+    ]);
+    if (!groupedBoards.has(key)) groupedBoards.set(key, board);
+  }
+
+  const boards = [...groupedBoards.values()];
+  const featured = boards.find((board) => board.status === "active") ?? boards[0];
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="panel relative overflow-hidden p-6">
-        <div className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-ice/10 blur-3xl" />
-        <div className="flex flex-wrap items-end justify-between gap-6">
+      <section className="home-hero panel relative overflow-hidden p-5 sm:p-6">
+        <div className="home-hero-glow pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full" />
+        <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <div className="max-w-3xl">
-            <div className="eyebrow mb-1.5">Cloud9 × JetBrains · Sky&apos;s The Limit 2026 · Category 2 (LoL)</div>
-            <h1 className="text-[30px] leading-[1.1] font-extrabold tracking-tight">
-              The fearless-series board your assistants are currently keeping in a spreadsheet.
+            <div className="eyebrow mb-3">Fearless series operations · League of Legends</div>
+            <h1 className="max-w-2xl text-4xl leading-[1.04] font-bold tracking-tight sm:text-5xl">
+              Draft the series.
+              <span className="block text-ice">Keep every pick.</span>
             </h1>
-            <p className="mt-2 text-[13.5px] text-mute">
-              DraftVault tracks every consumed champion across a BO3/BO5, tells you <b className="text-white">before</b> the
-              lock which players are about to run out of pool, scores the board you are drafting in real time, and exports
-              the scouting sheet the booth actually prints.
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-mute sm:text-base">
+              A live draft room that tracks fearless locks across games, surfaces player-pool risk, and turns scouting
+              into a plan your staff can use.
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {active.map((s) => (
-                <Link key={s.id} href={`/draft/${s.id}`} className="rounded-md bg-ice px-3.5 py-1.5 text-[13px] font-bold text-void hover:brightness-110">
-                  Open live board · {s.oppTeam?.tag} {s.state.seriesScore.us}–{s.state.seriesScore.them}
+            <div className="mt-6 flex flex-wrap gap-3">
+              {featured ? (
+                <Link
+                  href={`/draft/${featured.id}`}
+                  className="inline-flex items-center gap-2 rounded-lg bg-ice px-4 py-2.5 text-sm font-bold text-void transition hover:brightness-110"
+                >
+                  Resume live board <span aria-hidden>→</span>
                 </Link>
-              ))}
-              <Link href="/scouting" className="rounded-md border border-edge px-3.5 py-1.5 text-[13px] font-semibold text-mute hover:text-white">
-                Opponent dossiers
-              </Link>
-              <Link href="/docs" className="rounded-md border border-edge px-3.5 py-1.5 text-[13px] font-semibold text-mute hover:text-white">
-                Build plan & checklist
+              ) : (
+                <a href="#new-series" className="rounded-lg bg-ice px-4 py-2.5 text-sm font-bold text-void">
+                  Create a series <span aria-hidden>→</span>
+                </a>
+              )}
+              <Link
+                href="/scouting"
+                className="inline-flex items-center rounded-lg border border-edge2 bg-void/40 px-4 py-2.5 text-sm font-semibold text-white transition hover:border-ice/50"
+              >
+                Explore scouting
               </Link>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 text-center">
-            <Metric n={CHAMPIONS.length} label="champions profiled" />
-            <Metric n={ms.length} label="scouted games" />
-            <Metric n={roster.length} label="players tracked" />
-            <Metric n={active.length} label="series boards" />
+
+          <div className="flex gap-6 border-t border-edge pt-5 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0">
+            <HeroStat value={CHAMPIONS.length} label="champions" />
+            <HeroStat value={matchRows.length} label="synthetic games" />
+            <HeroStat value={allTeams.length} label="teams" />
           </div>
+        </div>
+        <div className="relative mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-edge pt-4 text-xs text-mute">
+          <span className="inline-flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-mint" />
+            Rules validated on every action
+          </span>
+          <span>Series-wide pick locks</span>
+          <span>Scouting fixtures are synthetic</span>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <Panel className="xl:col-span-5" title="Series boards" right={<span className="text-[11px] text-mute">{rows.length} total</span>}>
-          <div className="flex flex-col gap-2">
-            {rows.map((s) => {
-              const locks = s.state.lockedUs.length + s.state.lockedThem.length;
-              const g = s.state.games.find((x) => x.gameNumber === s.state.activeGame);
-              return (
-                <Link
-                  key={s.id}
-                  href={`/draft/${s.id}`}
-                  className="rounded-lg border border-edge bg-panel2/50 p-3 transition hover:border-ice/60"
-                >
-                  <div className="flex items-center gap-2">
-                    <b className="text-[13.5px]">{s.label}</b>
-                    <Chip tone="ice">{s.format.toUpperCase()}</Chip>
-                    {s.fearless && <Chip tone="violet">fearless</Chip>}
-                    <span className="ml-auto tick text-[13px] font-bold">
-                      {s.state.seriesScore.us}–{s.state.seriesScore.them}
-                    </span>
-                  </div>
-                  <div className="mt-1 flex items-center gap-2 text-[11.5px] text-mute">
-                    <span>
-                      {ourTeam?.tag} vs {s.oppTeam?.name}
-                    </span>
-                    <span>·</span>
-                    <span>
-                      game {s.state.activeGame} · {g?.complete ? "draft complete" : `${(g?.bans.us.length ?? 0) + (g?.bans.them.length ?? 0) + (g?.picks.us.length ?? 0) + (g?.picks.them.length ?? 0)} turns logged`}
-                    </span>
-                    <span>·</span>
-                    <span className={locks > 12 ? "text-rose" : "text-amber"}>{locks} champions consumed</span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.8fr)]">
+        <Panel
+          title="Series boards"
+          right={<span className="text-xs text-mute">{boards.length} in progress or planning</span>}
+        >
+          {boards.length ? (
+            <div className="flex flex-col gap-2">
+              {boards.map((board) => {
+                const game = board.state.games.find((item) => item.gameNumber === board.state.activeGame);
+                const turns = board.turnCount;
+                const turnLabel = game?.complete ? "Draft complete" : `${turns} turns logged`;
+
+                return (
+                  <Link
+                    key={board.id}
+                    href={`/draft/${board.id}`}
+                    className="group rounded-xl border border-edge bg-void/35 p-4 transition hover:border-ice/50 hover:bg-panel2/70"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white group-hover:text-ice">
+                        {board.label}
+                      </span>
+                      <Chip tone={board.status === "active" ? "mint" : "neutral"}>
+                        {board.status === "active" ? "In progress" : "Planning"}
+                      </Chip>
+                      <Chip tone="ice">{board.format.toUpperCase()}</Chip>
+                      {board.fearless && <Chip tone="violet">Fearless</Chip>}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mute">
+                      <span>{board.ourTeam?.tag ?? ourTeam?.tag} vs {board.oppTeam?.name ?? "Opponent"}</span>
+                      <span aria-hidden>·</span>
+                      <span>Game {board.state.activeGame}</span>
+                      <span aria-hidden>·</span>
+                      <span>{turnLabel}</span>
+                      <span className="ml-auto tick text-sm font-bold text-white">
+                        {board.state.seriesScore.us}–{board.state.seriesScore.them}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-edge2 p-6 text-center">
+              <p className="text-sm font-semibold">No series boards yet</p>
+              <p className="mt-1 text-xs text-mute">Start a prep board to set the format, opponent, and fearless rules.</p>
+            </div>
+          )}
         </Panel>
 
-        <Panel className="xl:col-span-4" title="New prep board">
-          <NewSeriesForm teams={allTeams.map((t) => ({ ...t, style: t.style }))} ourTag={ourTeam?.tag ?? "C9"} />
-        </Panel>
-
-        <div className="flex flex-col gap-4 xl:col-span-3">
-          <Panel title="Data layer">
-            <KV k="champions" v={CHAMPIONS.length} />
-            <KV k="teams / rosters" v={`${allTeams.length} · ${roster.length} players`} />
-            <KV k="scouted games" v={ms.length} />
-            <KV k="store" v="PostgreSQL + Drizzle" tone="text-mint" />
-            <p className="mt-2 text-[11px] text-mute">
-              Synthetic fixtures by default, deterministic seed. <code className="text-ice">POST /api/system/seed {"{ force: true }"}</code> rebuilds.
+        <Panel
+          className="scroll-mt-24"
+          title="Start a prep board"
+          right={<span className="text-xs text-mute">BO3 / BO5</span>}
+        >
+          <div id="new-series">
+            <p className="mb-4 text-xs leading-5 text-mute">
+              Choose an opponent and series format. DraftVault builds the board and applies your rules as you go.
             </p>
-          </Panel>
-          <Panel title="API surface">
-            <ul className="flex flex-col gap-1 text-[11.5px] text-mute">
-              {[
-                "GET/POST /api/series",
-                "GET/PATCH/DELETE /api/series/:id",
-                "POST /api/series/:id/actions",
-                "POST /api/series/:id/plans",
-                "POST /api/series/:id/simulate",
-                "GET /api/scouting/:teamId",
-                "GET /api/export/:seriesId?format=csv",
-                "POST /api/system/seed",
-                "GET /api/health",
-              ].map((e) => (
-                <li key={e} className="font-mono text-[10.5px]">
-                  {e}
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        </div>
+            <NewSeriesForm teams={allTeams} ourTag={ourTeam?.tag ?? "C9"} />
+          </div>
+        </Panel>
       </div>
-
-      <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <Feature
-          n="01"
-          title="Fearless state is derived, never typed"
-          body="Bans and picks are an append-only event log. The engine recomputes locks, turn order and legality from it — a mis-entered ban cannot corrupt the series."
-        />
-        <Feature
-          n="02"
-          title="Pool-collapse alerts"
-          body="Every candidate action is scored against coach-graded player pools. When a fearless lock leaves a starter with zero S/A champions, the board flags it on turn, not on Tuesday."
-        />
-        <Feature
-          n="03"
-          title="Transparent draft model"
-          body="Win-probability is a linear model over engage/escape, scaling-vs-game-length, damage balance, comfort and sequence. Every term is shown as a driver so staff can argue with it."
-        />
-        <Feature
-          n="04"
-          title="Scouting sheet out, not screenshots"
-          body="Export JSON/CSV or print the series sheet. Same shape the analyst team already emails each other at 2am."
-        />
-      </section>
     </div>
   );
 }
 
-function Metric({ n, label }: { n: number; label: string }) {
+function HeroStat({ value, label }: { value: number; label: string }) {
   return (
-    <div className="rounded-lg border border-edge bg-panel2/60 px-4 py-3">
-      <div className="tick text-2xl font-extrabold text-ice">{n}</div>
-      <div className="eyebrow">{label}</div>
-    </div>
-  );
-}
-
-function Feature({ n, title, body }: { n: string; title: string; body: string }) {
-  return (
-    <div className="panel p-4">
-      <div className="text-[11px] font-bold tracking-widest text-mute">{n}</div>
-      <h3 className="mt-1 text-[14px] font-bold">{title}</h3>
-      <p className="mt-1 text-[12px] text-mute">{body}</p>
+    <div className="min-w-[72px]">
+      <div className="tick text-2xl font-bold text-white">{value}</div>
+      <div className="mt-0.5 text-[11px] text-mute">{label}</div>
     </div>
   );
 }

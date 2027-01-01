@@ -10,19 +10,35 @@ checks just because the production build succeeds.
 13 January 2027, 00:30 IST for the deadline and 11 January 2027, 00:30 IST for the 48-hour target. Check the event
 page in case the organizer changes the deadline.
 
+**Progress markers:** `[x]` verified done · `[~]` partially done / needs a final check · `[ ]` remaining. Status below
+was checked on 1 January 2027; repeat the checks before submission because GitHub, deployment, and Devpost state can
+change.
+
 ## What is already done, and what is not
 
-The application code, license, README, methodology and synthetic demo data are present. The project has been initialized
-as a local Git repository, but `git status` showed the project files as untracked: **there is not yet a first commit or
-a published GitHub repository**.
+The core app, MIT license, README, methodology, and labeled synthetic demo data are present. A local Git commit and a
+remote are configured, but that does **not** prove the latest work is pushed or that the GitHub repository is public.
+Review `git status --short` before publishing; never commit `.env`.
 
-The code tests/build were previously reported green (32 Vitest tests, Next type generation, TypeScript, and production
-build). A successful build does not prove a database is reachable or that a public deployment works. You still need to
-run the local database and browser checks below.
+The database schema push to Supabase was reported successful. The latest full code check passed 32 Vitest tests, Next
+type generation, TypeScript, and the production build. You still need to verify the local app and its important flows;
+a passing build does not prove deployment readiness.
 
-Remaining coding work includes GRID API integration, the patch refresh task, genuine model calibration, and finishing
-the accessibility/responsive/error-state checks. Deployment, GitHub publication, screenshots, video, and submission
-require your own accounts and actions.
+### Remaining work, in priority order
+
+1. **Protect the demo before deployment.** `POST /api/system/seed` currently allows an unauthenticated force reset.
+   Complete Stage 4 by protecting or disabling the force operation before exposing the app publicly.
+2. **Finish local and public smoke tests.** Verify `/api/health`, a legal and rejected draft action, scouting, and CSV
+   export; then deploy and repeat the checks in a private browser window.
+3. **Publish the reviewed code.** Confirm the latest reviewed changes are pushed and the repository is public. Do not
+   assume a configured Git remote means either is true.
+4. **Prepare the submission materials.** Capture screenshots, record the demo video, complete Devpost, and verify all
+   links as described in Stages 11–13.
+5. **Optional data improvement:** connect an authorized GRID feed if you have access and enough time to implement and
+   test it safely. The current importer is only a local JSON adapter, not a live GRID API integration. See Stage 9A.
+
+Patch refresh, model calibration on suitable real data, and the remaining responsive/accessibility/error-state audit
+are optional engineering work. Do not claim calibration or official data until those tasks are completed and verified.
 
 ## Safety rules before starting
 
@@ -39,11 +55,31 @@ require your own accounts and actions.
 - The GRID importer currently reads a local JSON file. It does **not** call GRID's service. Do not treat it as a working
   official-data integration or use the optional `--series` mode on a real draft; see Stage 9.
 
-## Stage 1 — Open the project and confirm the tools
+## Stage 1 — [x] Tools available in this workspace
+
+Node.js, npm, and installed project dependencies were available for the latest successful test/build run. On a fresh
+clone or computer, still perform the installation steps below.
 
 1. Install **Node.js 20.9 or newer** (the current Next.js version needs a modern Node release). Use the official
    Node.js installer or a version manager. Restart VS Code after installation.
 2. Open VS Code, choose **File → Open Folder…**, and select the `DraftVault` folder.
+   VS Code is sufficient for every required setup and build step in this guide. JetBrains tools are optional extras for
+   the hackathon entry, not prerequisites for running or deploying the app.
+
+   ### Optional: activate the hackathon JetBrains access
+
+   The Cloud9 × JetBrains welcome email may provide separate All Products Pack and AI Ultimate codes. Redemption is
+   optional and is not needed to complete this project.
+
+   - Redeem each code through the official JetBrains coupon/redemption guidance supplied in the event email.
+   - For AI Ultimate, confirm that the account has an existing valid JetBrains IDE license, All Products Pack license,
+     or eligible trial/EAP access. The email states that student licenses are not valid for that AI Ultimate activation.
+   - Do not use or publish the promotional codes in screenshots, source files, `.env`, GitHub commits, or the Devpost
+     submission. Treat them like private account credentials and ask the JetBrains/Discord support channels if a code
+     fails or is reported as already used.
+   - Use WebStorm, IntelliJ, Air, Junie, or another JetBrains tool only for work you can actually demonstrate. In the
+     submission, describe the specific tool behavior you used; do not claim to have used a tool merely because you
+     redeemed a license.
 3. Open **Terminal → New Terminal**. The terminal should be PowerShell and start in the project folder.
 4. Run these commands one at a time:
 
@@ -54,8 +90,8 @@ require your own accounts and actions.
    git status --short
    ```
 
-   `Get-Location` should end in `DraftVault`. The Git status currently shows many `??` rows. That means Git sees the
-   files as untracked, not that the files are missing. Do not run `git init` again.
+   `Get-Location` should end in `DraftVault`. Git may show modified or untracked rows; those are pending changes, not
+   missing files. Do not run `git init` again.
 5. Install the exact dependencies listed in `package-lock.json`:
 
    ```powershell
@@ -64,11 +100,14 @@ require your own accounts and actions.
 
    Wait until it exits successfully. If it says that Node is too old, install a newer Node version and repeat.
 
-## Stage 2 — Create a PostgreSQL database
+## Stage 2 — [x] Supabase connection and Drizzle config set up
 
 The app stores its data in PostgreSQL. For a beginner, a hosted PostgreSQL service such as Neon is usually easier than
-installing PostgreSQL on Windows. The provider names below are examples; choose one provider and follow its current
-dashboard instructions.
+installing PostgreSQL on Windows. Supabase is another option. The provider names below are examples; choose one provider
+and follow its current dashboard instructions.
+
+**Current workspace status:** Supabase is configured in the root `.env`, the root `drizzle.config.ts` reads
+`DATABASE_URL`, and Git ignores `.env`. Do not repeat these setup steps unless recreating the environment.
 
 1. Create an account with the database provider.
 2. Create a new PostgreSQL project/database. Choose a region near you or the planned app deployment region.
@@ -81,34 +120,41 @@ dashboard instructions.
      use the provider's recommended connection string.
 6. Save `.env`. Never paste its contents into this guide, a screenshot, or GitHub.
 
-### Important database configuration fix before pushing schema
+### If you use Supabase
 
-The current `drizzle.config.json` has a hard-coded local database URL. Merely putting a hosted URL in `.env` will not
-make Drizzle use it. Before running `drizzle-kit push` against the hosted database:
+Supabase Agent Skills are optional. If you use an AI coding assistant and want its Supabase-specific instructions,
+review the source and then run `npx skills add supabase/agent-skills` from the project terminal. This is not required to
+run DraftVault or connect the database.
 
-1. In VS Code, create `drizzle.config.ts` in the project root with this content:
+1. In the Supabase project's database connection details, copy the PostgreSQL connection string and use that full
+   string as `DATABASE_URL` in `.env`. Follow Supabase's current instructions for connection mode and SSL.
+2. The dashboard may also show separate connection parameters. You can connect with `psql` using the host, port,
+   database, and username shown there, for example:
 
-   ```ts
-   import "dotenv/config";
-   import { defineConfig } from "drizzle-kit";
-
-   const url = process.env.DATABASE_URL;
-   if (!url) throw new Error("DATABASE_URL is required");
-
-   export default defineConfig({
-     dialect: "postgresql",
-     schema: "./src/db/schema.ts",
-     dbCredentials: { url },
-   });
+   ```powershell
+   psql -h db.<project-ref>.supabase.co -p 5432 -d postgres -U postgres
    ```
 
-2. Remove the old `drizzle.config.json` using VS Code Explorer (select that one file and choose Delete). Do not delete
-   any other file.
-3. Save both changes. This makes local schema commands read the private `.env` value.
-4. Check `git status --short`; `.env` must **not** appear in the list. If it does, stop and fix `.gitignore` before
-   staging or committing anything.
+   Replace `<project-ref>` and any other values with the ones from your own dashboard. `psql` prompts for the database
+   password; do not put the password directly in the command. This is only an optional connection check—DraftVault
+   setup uses the `DATABASE_URL` in `.env` and Drizzle, not `psql`.
 
-## Stage 3 — Create the database tables and run the app locally
+### Confirm the Drizzle configuration before pushing schema
+
+The project already has `drizzle.config.ts` in the repository root. It loads `DATABASE_URL` from the root `.env`; do
+not create a second config under `docs`, and do not restore the old `drizzle.config.json`.
+
+In PowerShell, confirm the config exists and Git ignores your private environment file:
+
+```powershell
+Test-Path .\drizzle.config.ts
+git check-ignore .env
+```
+
+The first command should print `True`; the second should print `.env`. If either check fails, stop and correct the
+config path or `.gitignore` before proceeding. Never add `.env` to Git.
+
+## Stage 3 — [~] Schema applied; finish the local smoke tests
 
 1. In the project terminal, run:
 
@@ -119,6 +165,9 @@ make Drizzle use it. Before running `drizzle-kit push` against the hosted databa
    Read the output. It should connect to PostgreSQL and apply the schema. If it asks to create the tables, accept the
    schema changes for this new empty demo database. If connection fails, re-copy the provider connection string into
    `.env`; do not share the password when asking for help.
+
+   **Already done here:** the command reported `[✓] Changes applied` against Supabase. Do not push again unless the
+   schema changes. The overview, scouting page, and draft page were also opened in a local preview.
 2. Start the development app:
 
    ```powershell
@@ -149,7 +198,7 @@ make Drizzle use it. Before running `drizzle-kit push` against the hosted databa
 If the page says `DATABASE_URL is required`, check that `.env` is at the repository root and contains the variable.
 Restart the server after changing `.env`.
 
-## Stage 4 — Secure the database seed operation before public deployment
+## Stage 4 — [ ] Secure the database seed operation before public deployment
 
 The current `POST /api/system/seed` endpoint accepts `{"force":true}` without authentication. Its force option wipes
 the tables and recreates the demo data. If deployed as-is, an unauthenticated visitor could repeatedly reset the
@@ -197,7 +246,7 @@ After making the change:
 If you do not know how to implement this safely, do not expose the public seed endpoint. Ask for help with this exact
 task before moving to deployment.
 
-## Stage 5 — Run the complete local quality checks
+## Stage 5 — [~] Required commands pass; resolve the test-count target
 
 With the development server stopped, run these from the project root. Wait for each to finish:
 
@@ -217,12 +266,15 @@ with the route table and exit code 0. The current documented suite has 32 tests;
 asks for 35 or more. Add at least three focused route/insight tests or update the acceptance criterion explicitly before
 calling that exact acceptance number complete.
 
+**Already done here:** on 1 January 2027, Vitest (32 tests), Next type generation, TypeScript, and production build all
+passed. The exact 35-test acceptance target is still unresolved.
+
 If any command fails, stop and address that error before continuing. Do not hide or ignore TypeScript or build errors.
 
-## Stage 6 — Make the first Git commit safely
+## Stage 6 — [~] Existing commit; review and save pending changes
 
-The local `.git` folder exists, but the project files were all untracked. A commit is a saved checkpoint; GitHub cannot
-publish the code until you create one.
+This project already has a local Git commit. Do not run `git init` or assume every current change is ready to publish.
+Make a new commit only when you have reviewed and intend to save the working-tree changes.
 
 1. Check ignored secrets:
 
@@ -233,10 +285,10 @@ publish the code until you create one.
 
    The second command should print `.env`. If `.env` is not ignored, stop and add `.env` to `.gitignore` before
    continuing. Never stage it.
-2. Stage project files:
+2. Stage only the files you have reviewed and intend to publish (replace the example path with your chosen files):
 
    ```powershell
-   git add .
+   git add docs/BEGINNER_COMPLETION_GUIDE.md
    git status --short
    ```
 
@@ -252,41 +304,53 @@ publish the code until you create one.
 
    Use an email you are comfortable associating with public commits. GitHub provides a private noreply email if you
    prefer not to publish your personal email.
-5. Make the first commit:
+5. If you have reviewed changes to save, commit them:
 
    ```powershell
-   git commit -m "Prepare DraftVault hackathon demo"
+   git commit -m "Polish DraftVault hackathon demo"
    git log -1 --oneline
    ```
 
-The final command should show the new commit. If the repository contains unrelated files you did not intend to add,
-do not commit until you understand what they are.
+The final command should show the saved checkpoint. If there are no intended changes, skip the commit. If the repository
+contains unrelated files you did not intend to add, do not commit until you understand what they are.
 
-## Stage 7 — Publish the repository on GitHub
+## Stage 7 — [~] Remote configured; verify GitHub publication
 
 You need a GitHub account. Do not provide your GitHub password or access token to anyone.
 
-1. Sign in to GitHub in your browser and choose **New repository**.
-2. Name it `DraftVault` (or another clear project name), add a short description, and choose **Public**.
-3. Do **not** ask GitHub to create a README, license, or `.gitignore`; those files already exist locally.
-4. Create the empty repository and copy its HTTPS repository address. It should look like
-   `https://github.com/YOUR-USERNAME/DraftVault.git`. Do not put a password/token into this address.
-5. In the VS Code terminal:
+**Current workspace status:** a Git remote is configured, but public visibility and whether the latest local changes
+are pushed have not been verified. Complete those checks below.
+
+1. Check whether this project already has a GitHub repository. In PowerShell, run `git remote`. If `origin` is listed,
+   verify in GitHub that it points to the intended DraftVault repository. A remote being configured does not prove the
+   repository is public or that your latest changes are pushed. If the remote points somewhere unexpected, stop and
+   confirm the correct destination before changing it or pushing.
+2. If there is no suitable repository, sign in to GitHub, create an empty **Public** repository, and do **not** ask
+   GitHub to create a README, license, or `.gitignore`; those files already exist locally. Copy its HTTPS address, for
+   example `https://github.com/YOUR-USERNAME/DraftVault.git`. Never put a password/token in the address.
+3. If there is no `origin`, add the new repository as the remote. Do not run `git remote add origin` when `origin`
+   already exists:
+
+   ```powershell
+   git remote add origin https://github.com/YOUR-USERNAME/DraftVault.git
+   ```
+
+4. Confirm the branch name with `git branch --show-current`. If you want it to be `main`, rename it, then push the
+   intended branch:
 
    ```powershell
    git branch -M main
-   git remote add origin https://github.com/YOUR-USERNAME/DraftVault.git
    git push -u origin main
    ```
 
-   Replace the placeholder username and repository with your actual GitHub address. GitHub may open a browser sign-in.
-   Complete sign-in there.
-6. Refresh the GitHub repository page. Confirm the source files and `LICENSE.md` are visible.
-7. In repository **Settings → General**, check that visibility is **Public**.
-8. On the repository page, open the gear next to **About**, add a short description and topics such as `league-of-
+   Replace the placeholders with your actual repository details. GitHub may open a browser sign-in; complete sign-in
+   there. Never share an access token.
+5. Refresh the GitHub repository page. Confirm the latest source files and `LICENSE.md` are visible.
+6. In repository **Settings → General**, check that visibility is **Public**.
+7. On the repository page, open the gear next to **About**, add a short description and topics such as `league-of-
    legends`, `esports`, `draft`, `nextjs`, and save.
-9. Confirm GitHub recognizes the MIT license (the repository About area or license page should show MIT).
-10. Copy the public repository URL into your submission notes.
+8. Confirm GitHub recognizes the MIT license (the repository About area or license page should show MIT).
+9. Copy the public repository URL into your submission notes.
 
 ### Verify a clean clone
 
@@ -310,7 +374,7 @@ npm run dev
 Open `http://localhost:3000` and confirm it works. When finished, stop the server. You may remove only the specific
 temporary folder `DraftVault-check` after confirming its exact path; never recursively delete your real project folder.
 
-## Stage 8 — Deploy a public demo
+## Stage 8 — [ ] Deploy a public demo
 
 This example uses GitHub + Vercel for the Next.js app and a hosted PostgreSQL service such as Neon. Other providers
 work, but menu names may differ.
@@ -371,17 +435,24 @@ Open a private/incognito browser window and verify:
 Because the app has no user authentication, only use synthetic/public information on this demo. Keep a backup copy of
 the production database or be prepared to reseed it.
 
-## Stage 9 — Decide whether to finish optional engineering backlog
+## Stage 9 — Optional engineering backlog (GRID still not connected)
 
 These are unfinished or partial features. They are valuable, but do not let them delay the required public demo,
 video, and submission. If time is short, clearly disclose that GRID data is not connected and the model is heuristic.
 
-### 9A. GRID: turn the current file adapter into a real importer (optional)
+**Recommendation:** Add official GRID match/draft data if the event has granted you API access and you can verify the
+import safely. It would make the scouting evidence more credible, but the project brief treats GRID as optional, so do
+not let it block seed-route protection, deployment, or submission. Keep the synthetic fixtures as the no-credential
+fallback. GRID records are licensed third-party data, not “original data”; DraftVault's original contribution is its
+rules engine, analysis, and coaching workflow. Label the source honestly and follow GRID's storage and display terms.
+
+### 9A. GRID: replace the local-file adapter with a real importer (optional)
 
 Current state: `scripts/grid-import.ts` reads a local JSON file and only checks that `GRID_API_KEY` exists. It does not
-make an HTTP request to GRID. Its CLI uses `--file`; the older `docs/GRID_IMPORT.md` example with `--from` and `--patch`
-does not match the current script. The `--series` path also replaces events and does not safely enforce the project
-event-log rules. Do not use it as-is for real data.
+make an HTTP request to GRID, so this is **not an official-data integration**. A local file is not proof that its rows
+came from GRID. The script's CLI uses `--file`; the older `docs/GRID_IMPORT.md` example with `--from` and `--patch` does
+not match the current script. **Do not use the script's `--series` option on a real or demo series:** it deletes
+matching draft-event rows and writes replacements, which violates DraftVault's append-only event-log rule.
 
 To complete this properly:
 
@@ -389,8 +460,9 @@ To complete this properly:
    access, leave this feature marked optional and use the labeled synthetic demo data.
 2. Ask the GRID account owner which league/event/game endpoints and fields are available. Do not guess endpoint URLs.
 3. Define a normalized input type for one game and document how each official field maps to DraftVault.
-4. Fetch data server-side only. Store the API key in `.env` locally and in the deployment provider's secret settings;
-   never use a `NEXT_PUBLIC_` variable.
+4. Implement the actual documented GRID HTTP requests server-side. Store the API key in root `.env` locally and in the
+   deployment provider's secret settings; never use a `NEXT_PUBLIC_` variable or paste the key into chat, source code,
+   screenshots, or Git.
 5. Validate every champion and role against the project catalogue/types. Reject malformed or unknown values with an
    explicit error; do not silently substitute champions.
 6. Add stable source IDs and a database uniqueness constraint for the import key so a repeat import does not duplicate
@@ -459,7 +531,7 @@ accuracy. Do not remove that warning until a real evaluation has been completed.
 5. Add loading UI only where a page actually waits for client-side data. Test the empty and failure states manually.
 6. Add focused tests for any new behavior, then rerun the full verification commands.
 
-## Stage 10 — Check project facts and labels
+## Stage 10 — [~] Check project facts and labels
 
 1. Open the official hackathon rule page and confirm the category, ruleset terminology, ban counts, pick order, swap
    wording, and deadline. Do not assume one regional/event ruleset applies everywhere.
@@ -470,7 +542,7 @@ accuracy. Do not remove that warning until a real evaluation has been completed.
 4. Check the homepage, scouting pages, app footer, submission copy, and screenshots for clear synthetic-data labeling.
 5. Keep champion artwork remote; do not commit downloaded Riot art or audio.
 
-## Stage 11 — Prepare screenshots and judge instructions
+## Stage 11 — [ ] Prepare screenshots and judge instructions
 
 Take real screenshots from the deployed site, not mockups:
 
@@ -494,7 +566,7 @@ Create short judge instructions containing:
   authorized GRID import.
 - A note that the model is a heuristic and not calibrated unless the calibration work is genuinely complete.
 
-## Stage 12 — Record the demo video (maximum 3 minutes)
+## Stage 12 — [ ] Record the demo video (maximum 3 minutes)
 
 Use a screen recorder that can capture your screen and microphone. Record at 1080p if your computer supports it.
 Rehearse once before recording. Keep the running app visible; do not make a slide-only video.
@@ -519,7 +591,7 @@ Before uploading:
 4. Open the video in a private browser window to ensure it plays without your account.
 5. Copy the video URL.
 
-## Stage 13 — Complete the Devpost submission
+## Stage 13 — [ ] Complete the Devpost submission
 
 Use `docs/SUBMISSION_COPY.md` as a draft, not as text to paste without checking. Personalize claims to what you actually
 built and tested.
@@ -547,17 +619,19 @@ built and tested.
 
 Do not mark a box until you personally verify it:
 
-- [ ] `.env` exists only on your computer and is ignored by Git.
-- [ ] PostgreSQL schema applied successfully.
-- [ ] Local app and `/api/health` work.
+- [x] Root `.env` exists and Git ignores it.
+- [x] Supabase PostgreSQL schema push reported success.
+- [~] Overview, scouting, and draft rendered in a local preview; `/api/health` and flow checks remain.
 - [ ] Illegal fearless action is rejected; CSV export works.
 - [ ] Seed route protected or disabled in production.
-- [ ] Vitest, type generation, TypeScript, and production build pass.
-- [ ] First commit contains no secrets.
-- [ ] Public GitHub repository and MIT license are visible.
+- [x] Vitest (32 tests), type generation, TypeScript, and production build passed on 1 January 2027.
+- [ ] Resolve the documented 35-test acceptance target or update that criterion.
+- [ ] Every commit contains no secrets.
+- [~] A Git remote exists; public visibility and pushed state are unverified.
 - [ ] Fresh clone installs and starts.
 - [ ] Public deployment works in a private browser window.
-- [ ] Synthetic data and model limitations are disclosed.
+- [ ] If using GRID, authorized import and source labels are verified; otherwise, synthetic data and model limitations
+      are clearly disclosed.
 - [ ] Screenshots and judge instructions are ready.
 - [ ] Video is under three minutes and plays privately.
 - [ ] Devpost links are accessible and submission confirmation is saved.

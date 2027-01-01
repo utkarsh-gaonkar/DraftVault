@@ -63,11 +63,11 @@ export function Chip({
 }
 
 const ROLE_COLOR: Record<Role, string> = {
-  TOP: "#f5c451",
-  JGL: "#79f2c4",
-  MID: "#9d7bff",
-  BOT: "#4cc2ff",
-  SUP: "#ff5c7a",
+  TOP: "#a1a1aa",
+  JGL: "#a1a1aa",
+  MID: "#a1a1aa",
+  BOT: "#a1a1aa",
+  SUP: "#a1a1aa",
 };
 
 export function RoleBadge({ role }: { role: Role }) {
@@ -131,16 +131,10 @@ export function ChampTile({
   const [broken, setBroken] = useState(false);
   const c = CHAMPION_BY_ID.get(id);
   const label = c?.name ?? id;
-  return (
-    <button
-      type="button"
-      title={title ?? label}
-      aria-label={title ?? label}
-      onClick={onClick}
-      className={`tile ${dim ? "tile-off" : ""} ${strike ? "tile-strike" : ""} flex flex-col items-center`}
-      style={{ width: size, borderColor: ring ?? undefined }}
-    >
-      <div className="relative" style={{ width: size, height: size }}>
+  const className = `tile ${dim ? "tile-off" : ""} ${strike ? "tile-strike" : ""} flex flex-col items-center`;
+  const content = (
+    <>
+      <span className="relative block" style={{ width: size, height: size }}>
         {!broken ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -152,17 +146,42 @@ export function ChampTile({
             style={{ opacity: dim ? 0.6 : 1 }}
           />
         ) : (
-          <div
+          <span
             className="flex h-full w-full items-center justify-center text-[13px] font-bold text-white/85"
-            style={{ background: `linear-gradient(140deg,#132033,#0b1220)` }}
+            style={{ background: `linear-gradient(140deg,#27272a,#111114)` }}
           >
             {label.slice(0, 2).toUpperCase()}
-          </div>
+          </span>
         )}
-        {badge && <div className="absolute top-0 right-0">{badge}</div>}
-      </div>
-      {footer ?? <div className="w-full truncate bg-black/45 px-1 py-0.5 text-center text-[9px] text-mute">{label}</div>}
-    </button>
+        {badge && <span className="absolute top-0 right-0">{badge}</span>}
+      </span>
+      {footer ?? <span className="w-full truncate bg-black/45 px-1 py-0.5 text-center text-[9px] text-mute">{label}</span>}
+    </>
+  );
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        title={title ?? label}
+        aria-label={title ?? label}
+        onClick={onClick}
+        className={className}
+        style={{ width: size, borderColor: ring ?? undefined }}
+      >
+        {content}
+      </button>
+    );
+  }
+  return (
+    <span
+      role="img"
+      title={title ?? label}
+      aria-label={title ?? label}
+      className={className}
+      style={{ width: size, borderColor: ring ?? undefined }}
+    >
+      {content}
+    </span>
   );
 }
 

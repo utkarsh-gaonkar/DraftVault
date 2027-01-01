@@ -7,7 +7,7 @@ type Team = { id: number; name: string; tag: string; isUs: boolean; region: stri
 
 export function NewSeriesForm({ teams, ourTag }: { teams: Team[]; ourTag: string }) {
   const router = useRouter();
-  const opponents = teams.filter((t) => !t.isUs);
+  const opponents = [...new Map(teams.filter((t) => !t.isUs).map((team) => [team.tag, team])).values()];
   const [opp, setOpp] = useState(opponents[0]?.id ?? 1);
   const [format, setFormat] = useState("bo3");
   const [fearless, setFearless] = useState(true);

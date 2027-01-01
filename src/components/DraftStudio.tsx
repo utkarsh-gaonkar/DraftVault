@@ -333,8 +333,8 @@ export default function DraftStudio({ initial }: { initial: Snap }) {
             )}
 
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <TeamBoard label={`${snap.ourTeam.tag} comp`} picks={active.picks.us} profile={snap.score.us} tone="#4cc2ff" />
-              <TeamBoard label={`${snap.oppTeam.tag} comp`} picks={active.picks.them} profile={snap.score.them} tone="#ff5c7a" />
+              <TeamBoard label={`${snap.ourTeam.tag} comp`} picks={active.picks.us} profile={snap.score.us} tone="#e4e4e7" />
+              <TeamBoard label={`${snap.oppTeam.tag} comp`} picks={active.picks.them} profile={snap.score.them} tone="#71717a" />
             </div>
           </Panel>
 
@@ -447,9 +447,9 @@ export default function DraftStudio({ initial }: { initial: Snap }) {
                     title={`${c.name} — ${snap.evaluation[c.id]?.note ?? "Available"} · meta ${tier}`}
                     badge={<GradeBadge grade={gradeFor(c.id) ?? tier} />}
                     footer={
-                      <div className="w-full truncate bg-black/45 px-0.5 py-0.5 text-center text-[9px] text-mute">
+                      <span className="w-full truncate bg-black/45 px-0.5 py-0.5 text-center text-[9px] text-mute">
                         {st === "eligible" ? c.name : `${c.name} 🔒`}
-                      </div>
+                      </span>
                     }
                   />
                 );
@@ -622,7 +622,7 @@ function MiniStat({ a, u, t }: { a: string; u: number; t: number }) {
   return (
     <div>
       <div className="flex justify-between text-[10.5px] text-mute"><span>{a}</span><span className="tick">{uu} vs {tt}</span></div>
-      <Meter value={uu + 40 > 100 ? 100 : Math.max(6, ((uu + 1) / (uu + tt + 2)) * 100)} tone={uu >= tt ? "#4cc2ff" : "#ff5c7a"} />
+      <Meter value={uu + 40 > 100 ? 100 : Math.max(6, ((uu + 1) / (uu + tt + 2)) * 100)} tone={uu >= tt ? "#e4e4e7" : "#71717a"} />
     </div>
   );
 }

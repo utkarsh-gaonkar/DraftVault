@@ -22,6 +22,7 @@ import {
 import { champId, hashSeed, mulberry32, resolveList } from "@/lib/util";
 
 let memo: boolean | null = null;
+let seedIfNeededPromise: Promise<void> | null = null;
 
 export async function isSeeded() {
   if (memo !== null) return memo;
@@ -421,7 +422,15 @@ function banSix(t: TeamSeed, foe: TeamSeed, rng: () => number) {
 }
 
 export async function seedIfNeeded() {
-  if (!(await isSeeded())) await seedDatabase(false);
+  if (memo === true) return;
+  if (!seedIfNeededPromise) {
+    seedIfNeededPromise = (async () => {
+      if (!(await isSeeded())) await seedDatabase(false);
+    })().finally(() => {
+      seedIfNeededPromise = null;
+    });
+  }
+  await seedIfNeededPromise;
 }
 
 export function stateFor(cfg: DraftConfig, events: DraftEventRow[]) {

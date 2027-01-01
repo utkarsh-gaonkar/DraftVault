@@ -1,37 +1,52 @@
 @import "tailwindcss";
 
 @theme {
-  --color-void: #05080f;
-  --color-panel: #0b1220;
-  --color-panel2: #101a2b;
-  --color-edge: #1b2942;
-  --color-edge2: #24374f;
-  --color-ice: #4cc2ff;
-  --color-mint: #79f2c4;
-  --color-amber: #f5c451;
-  --color-rose: #ff5c7a;
-  --color-violet: #9d7bff;
-  --color-mute: #8aa0bd;
-  --font-display: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --color-void: #09090b;
+  --color-panel: #111114;
+  --color-panel2: #1a1a1f;
+  --color-edge: rgba(255, 255, 255, 0.06);
+  --color-edge2: #2e2e35;
+  --color-ice: #e4e4e7;
+  --color-mint: #22c55e;
+  --color-amber: #c8a96a;
+  --color-rose: #ef4444;
+  --color-violet: #71717a;
+  --color-mute: #a1a1aa;
+  --font-display: var(--font-inter), sans-serif;
+  --font-heading: var(--font-space), sans-serif;
+  --font-mono: var(--font-jetbrains), monospace;
 }
 
 html,
 body {
   background: var(--color-void);
-  color: #e8f1ff;
+  color: #f4f4f5;
   font-family: var(--font-display);
 }
 
 body {
-  background-image:
-    radial-gradient(900px 500px at 12% -8%, rgba(76, 194, 255, 0.16), transparent 60%),
-    radial-gradient(700px 420px at 92% 4%, rgba(157, 123, 255, 0.13), transparent 60%);
-  background-attachment: fixed;
+  background-image: none;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #24374f transparent;
+  scrollbar-color: #3f3f46 transparent;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
+}
+
+code,
+kbd,
+pre,
+.tick {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .hairline {
@@ -39,9 +54,37 @@ body {
 }
 
 .panel {
-  background: linear-gradient(180deg, rgba(16, 26, 43, 0.92), rgba(11, 18, 32, 0.92));
-  border: 1px solid var(--color-edge);
+  background: #111114;
+  border: 1px solid #222227;
   border-radius: 14px;
+}
+
+.home-hero {
+  background:
+    radial-gradient(ellipse at 84% 8%, rgba(200, 169, 106, 0.055), transparent 36%),
+    #111114;
+}
+
+.home-hero-glow {
+  background: rgba(200, 169, 106, 0.08);
+  filter: blur(72px);
+}
+
+.scouting-card {
+  background:
+    radial-gradient(420px circle at top left, color-mix(in srgb, var(--team-color) 5%, transparent), transparent 68%),
+    #111114;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+}
+
+.scouting-card:hover {
+  border-color: #2e2e35;
+  transform: translateY(-2px);
+}
+
+.team-tag {
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
 }
 
 .eyebrow {
@@ -60,7 +103,7 @@ body {
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--color-edge2);
-  background: #0e1726;
+  background: #1a1a1f;
   transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 .tile:focus-visible,
@@ -73,7 +116,7 @@ input:focus-visible {
 .tile:hover:not(.tile-off) {
   transform: translateY(-2px);
   border-color: var(--color-ice);
-  box-shadow: 0 10px 24px -14px rgba(76, 194, 255, 0.7);
+  box-shadow: 0 10px 24px -14px rgba(228, 228, 231, 0.35);
 }
 .tile-off {
   opacity: 0.42;
@@ -95,15 +138,26 @@ input:focus-visible {
 @keyframes pulseRing {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(76, 194, 255, 0.5);
+    box-shadow: 0 0 0 0 rgba(228, 228, 231, 0.45);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(76, 194, 255, 0);
+    box-shadow: 0 0 0 6px rgba(228, 228, 231, 0);
   }
 }
 .on-clock {
   animation: pulseRing 1.6s infinite;
   border-color: var(--color-ice) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @keyframes fadeUp {
@@ -123,7 +177,7 @@ input:focus-visible {
 .bar {
   height: 6px;
   border-radius: 999px;
-  background: #16233a;
+  background: #3f3f46;
   overflow: hidden;
 }
 .bar > i {

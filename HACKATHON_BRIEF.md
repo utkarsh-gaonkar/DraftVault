@@ -257,6 +257,11 @@ Screen layout → `components/*`. Nothing else should contain draft logic.
   final score 4–1, 25 distinct champions locked per side.
 - `undo` correctly rewinds a draft action and skips result markers; `activeGame` advances only when a draft completes.
 - CSV and JSON export download correctly; all pages return 200 with data.
+- The overview now prioritizes the live board and prep flow, groups identical seeded board copies without deleting
+  records, and deduplicates opponent choices and scouting profiles by team tag. Seed initialization is single-flight
+  within a server process.
+- The shared champion tile renders as a button only when interactive, avoiding invalid nested buttons in recommendation
+  rows and preventing a draft-screen hydration error.
 
 ### 5.2 Known issues / tech debt (safe to fix, low risk)
 

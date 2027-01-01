@@ -34,6 +34,7 @@ export default async function DossierPage({ params }: { params: Promise<{ teamId
             <div className="text-[12px] text-mute">
               {dossier.meta.games} sampled games · {team.notes}
             </div>
+            <div className="mt-2"><Chip tone="amber">Synthetic scouting sample</Chip></div>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -52,7 +53,7 @@ export default async function DossierPage({ params }: { params: Promise<{ teamId
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <Panel className="xl:col-span-7" title="Coaching call-outs (rules engine output)">
+        <Panel className="xl:col-span-7" title="Coaching signals">
           <ul className="flex flex-col gap-2">
             {dossier.callouts.map((c, i) => (
               <li key={i} className="rounded-lg border border-edge bg-panel2/50 p-2.5">
@@ -69,11 +70,11 @@ export default async function DossierPage({ params }: { params: Promise<{ teamId
 
         <Panel className="xl:col-span-5" title="Playstyle axes">
           <div className="flex flex-col gap-2.5">
-            <Axis label="Early aggression" value={dossier.aggressionIndex} tone="#f5c451" hint="First blood / first tower / gold@15 / tempo of drafted comps" />
-            <Axis label="Scaling comfort" value={dossier.scaleIndex} tone="#9d7bff" hint="Average late-game rating of drafted comps + win rate in 32+ minute games" />
-            <Axis label="Objective conversion" value={Math.round(((dossier.macro.firstDragon + dossier.macro.firstBaron) / 2) * 100)} tone="#4cc2ff" hint="First dragon & first Baron rate" />
-            <Axis label="Teamfight commitment" value={Math.round(dossier.compProfile.teamfight)} tone="#79f2c4" hint="Average teamfight rating across sampled drafts" />
-            <Axis label="Poke / siege" value={Math.round(dossier.compProfile.poke)} tone="#ff5c7a" hint="Average poke rating across sampled drafts" />
+            <Axis label="Early aggression" value={dossier.aggressionIndex} tone="#71717a" hint="First blood / first tower / gold@15 / tempo of drafted comps" />
+            <Axis label="Scaling comfort" value={dossier.scaleIndex} tone="#71717a" hint="Average late-game rating of drafted comps + win rate in 32+ minute games" />
+            <Axis label="Objective conversion" value={Math.round(((dossier.macro.firstDragon + dossier.macro.firstBaron) / 2) * 100)} tone="#71717a" hint="First dragon & first Baron rate" />
+            <Axis label="Teamfight commitment" value={Math.round(dossier.compProfile.teamfight)} tone="#71717a" hint="Average teamfight rating across sampled drafts" />
+            <Axis label="Poke / siege" value={Math.round(dossier.compProfile.poke)} tone="#71717a" hint="Average poke rating across sampled drafts" />
           </div>
           <div className="mt-4 grid grid-cols-2 gap-x-4">
             <KV k="Blue side rate" v={`${Math.round(dossier.macro.blueRate * 100)}%`} />
@@ -106,13 +107,13 @@ export default async function DossierPage({ params }: { params: Promise<{ teamId
                     <span>{CHAMPION_BY_ID.get(b.championId)?.name ?? b.championId}</span>
                     <span className="tick text-mute">{Math.round(b.rate * 100)}% of games</span>
                   </div>
-                  <Meter value={b.rate * 100} tone="#ff5c7a" />
+                  <Meter value={b.rate * 100} tone="#ef4444" />
                 </div>
               ))}
               <div className="eyebrow mb-1 mt-3">First-pick tendency</div>
               <div className="flex flex-wrap gap-1">
                 {dossier.firstPickTendency.map(([champId, n]) => (
-                  <span key={champId} className="rounded-full border border-ice/40 bg-ice/10 px-2 py-0.5 text-[11px] text-ice">
+                  <span key={champId} className="rounded-full border border-edge2 bg-panel2 px-2 py-0.5 text-[11px] text-zinc-300">
                     {CHAMPION_BY_ID.get(champId)?.name ?? champId} ×{n}
                   </span>
                 ))}

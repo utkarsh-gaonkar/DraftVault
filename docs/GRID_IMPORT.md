@@ -1,40 +1,32 @@
-# Official GRID data import (optional, planned for Day 11)
+# GRID data integration (not yet implemented)
 
-DraftVault's engine and UI read only these tables, so official data drops in without touching the product:
+GRID is an optional data source for this prototype. The current project does **not** make requests to GRID's API and
+does not yet import official draft events. Do not claim that official data is connected.
 
-| Target | Required fields | GRID source (LoL) |
-| --- | --- | --- |
-| `champions` | id, name | static catalogue, refresh `metaTier` per patch |
-| `teams` | name, tag, region | team entities |
-| `players` | teamId, summoner, role | roster entities |
-| `player_pools` | playerId, championId, games, wins | player–champion aggregates |
-| `matches` | teamId, picks, bans, firstBlood/Tower/Dragon/Herald/Baron, goldDiff15, minutes, result | game + team-statistics entities |
-| `draft_events` | seriesId, gameNumber, phase, side, slot, championId, role | pick/ban events per game |
+## Current local-file adapter
 
-## Import contract
+`scripts/grid-import.ts` reads an operator-supplied JSON file and imports game aggregates into `matches`. It does not
+authenticate to GRID, verify the file's provenance, or write `draft_events`. Only use it with data you are authorized
+to store. Imported aggregates are not currently exposed as a distinct source in the scouting UI, so do not import
+official data into the shared demo database yet.
 
-```bash
-npx tsx scripts/grid-import.ts --team "Team Tag" --from 2026-01-01 --patch 26.03
+```powershell
+npx tsx scripts/grid-import.ts --team C9 --file .\authorized-grid-games.json
 ```
 
-1. Authenticate server-side with `GRID_API_KEY` from env (never in the client bundle).
-2. Normalise each feed into the row shapes above; reject rows that lack a champion id present in the catalogue.
-3. Upsert `matches` keyed on `(teamId, event, gameUid)` so re-runs are idempotent.
-4. Emit `draft_events` from pick/ban sequences, preserving turn order so `buildSeriesState()` derives the same state.
-5. Record `source = 'GRID'`, the payload hash and fetch timestamp in `matches.event` for auditability.
+The `--series` option is intentionally rejected. Never delete or replace logged `draft_events` to import a match; the
+event log is append-only except for supported undo/reset operations. A future draft-event importer must preserve the
+official turn order and validate every inserted action through `validateAction()`.
 
-## Guard rails
+## Work required for a real integration
 
-- Respect GRID subscription terms; do not redistribute raw feeds.
-- Keep the synthetic dataset as the default so the public demo needs no credentials.
-- After import, only aggregates change — call-outs, counters, eligibility and the model are recomputed automatically.
+1. Obtain authorized GRID access and follow the current API documentation and subscription terms.
+2. Implement documented server-side requests using `GRID_API_KEY`; do not accept a key from browser code.
+3. Validate source IDs, game metadata, champion IDs, roles, and turn order; report invalid rows explicitly.
+4. Track source and stable game IDs with a database uniqueness constraint and make repeat imports idempotent.
+5. Add tests for malformed data, duplicate imports, provenance, and draft-action legality.
+6. Expose data-source labels and counts in the scouting UI so GRID and synthetic samples can never be confused.
+7. Test against a disposable database before importing into any shared or deployed environment.
 
-## Acceptance test
-
-```sql
-select count(*) from matches;                       -- expected: real game count
-select championId, count(*) from draft_events
-  where phase='pick' group by 1 order by 2 desc limit 10;  -- plausible comfort list
-```
-
-Then load `/scouting/:teamId` and confirm `games sampled` matches the imported count.
+Keep the synthetic fixtures as the default until this work is implemented and verified. Do not redistribute GRID data
+unless the applicable terms permit it.

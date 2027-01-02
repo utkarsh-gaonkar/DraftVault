@@ -11,7 +11,7 @@ checks just because the production build succeeds.
 page in case the organizer changes the deadline.
 
 **Progress markers:** `[x]` verified done · `[~]` partially done / needs a final check · `[ ]` remaining. Status below
-was checked on 1 January 2027; repeat the checks before submission because GitHub, deployment, and Devpost state can
+was checked on 2 January 2027; repeat the checks before submission because GitHub, deployment, and Devpost state can
 change.
 
 ## What is already done, and what is not
@@ -20,16 +20,17 @@ The core app, MIT license, README, methodology, and labeled synthetic demo data 
 remote are configured, but that does **not** prove the latest work is pushed or that the GitHub repository is public.
 Review `git status --short` before publishing; never commit `.env`.
 
-The database schema push to Supabase was reported successful. The latest full code check passed 32 Vitest tests, Next
-type generation, TypeScript, and the production build. You still need to verify the local app and its important flows;
-a passing build does not prove deployment readiness.
+The database schema push to Supabase was reported successful. On 2 January 2027, all 39 Vitest tests passed, Next type
+generation and TypeScript succeeded, and the production build completed. The deployed home page, scouting page, and
+health endpoint responded, but important draft/export flows still need verification.
 
 ### Remaining work, in priority order
 
-1. **Protect the demo before deployment.** `POST /api/system/seed` currently allows an unauthenticated force reset.
-   Complete Stage 4 by protecting or disabling the force operation before exposing the app publicly.
+1. **Deploy the seed-route protection.** The local code now requires a server-side token for production seed requests
+   and fails closed if it is missing. Push and redeploy this change before relying on it; the current live deployment
+   still needs confirmation after redeployment.
 2. **Finish local and public smoke tests.** Verify `/api/health`, a legal and rejected draft action, scouting, and CSV
-   export; then deploy and repeat the checks in a private browser window.
+   export; then redeploy the protected code and repeat the checks in a private browser window.
 3. **Publish the reviewed code.** Confirm the latest reviewed changes are pushed and the repository is public. Do not
    assume a configured Git remote means either is true.
 4. **Prepare the submission materials.** Capture screenshots, record the demo video, complete Devpost, and verify all
@@ -46,14 +47,13 @@ are optional engineering work. Do not claim calibration or official data until t
   GitHub commit, or Devpost field.
 - `.env` is ignored by Git. Keep it that way. Commit `.env.example`, which has placeholders, not real secrets.
 - Do not use `git push --force`, `git reset --hard`, or delete project files to fix a Git problem.
-- The seed endpoint can erase and rebuild the database when called with `{"force":true}`. **Do not expose an
-  unprotected force-seed endpoint on the public internet.** The current route does not check a secret or require login.
-  Add protection (Stage 4) before deployment, or disable that route in production and seed from a trusted local
-  machine.
+- The seed endpoint can erase and rebuild the database when called with `{"force":true}`. The current local code
+  requires `SEED_ADMIN_TOKEN` in production and rejects production seed requests if it is unset. Do not rely on this
+  fix on the live deployment until the change has been pushed and redeployed.
 - DraftVault has no user login. Once public, anyone who can reach the app may be able to change shared boards. Treat
   the demo data as public and disposable; do not put private coaching or player information into it.
-- The GRID importer currently reads a local JSON file. It does **not** call GRID's service. Do not treat it as a working
-  official-data integration or use the optional `--series` mode on a real draft; see Stage 9.
+- The GRID importer currently reads a local JSON file. It does **not** call GRID's service or import draft events.
+  Treat official-data integration as unfinished; the `--series` option is rejected to protect the append-only event log.
 
 ## Stage 1 — [x] Tools available in this workspace
 
@@ -198,55 +198,24 @@ config path or `.gitignore` before proceeding. Never add `.env` to Git.
 If the page says `DATABASE_URL is required`, check that `.env` is at the repository root and contains the variable.
 Restart the server after changing `.env`.
 
-## Stage 4 — [ ] Secure the database seed operation before public deployment
+## Stage 4 — [~] Seed-route protection implemented; production setup remains
 
-The current `POST /api/system/seed` endpoint accepts `{"force":true}` without authentication. Its force option wipes
-the tables and recreates the demo data. If deployed as-is, an unauthenticated visitor could repeatedly reset the
-database.
+The local `POST /api/system/seed` handler now validates JSON, requires a server-only bearer token whenever one is
+configured, and fails closed in production if `SEED_ADMIN_TOKEN` is missing. Local development keeps its previous
+seed flow when no token is configured. Route tests cover missing/wrong/correct tokens, missing production
+configuration, malformed input, and local development behavior.
 
-Before deploying, ask a developer or coding assistant to make one of these changes:
+Before treating the public deployment as protected:
 
-**Recommended for a public demo:** require a server-side `SEED_ADMIN_TOKEN` for the force operation. The endpoint must
-compare a request authorization header to the environment secret with a safe comparison, reject missing/wrong tokens
-with `401` or `403`, and never return or log the token. Add route tests for allowed and rejected requests. Keep the
-token out of `NEXT_PUBLIC_*` variables and out of the browser UI.
+1. Set a long random `SEED_ADMIN_TOKEN` in Vercel's server-side environment variables. Never use a `NEXT_PUBLIC_`
+   variable or commit the secret.
+2. Push and redeploy this code change. The already-live deployment remains on its previous code until redeployed.
+3. If an authorized seed request is needed, send `Authorization: Bearer <token>` from a trusted client. Do not put
+   the token in a URL, browser UI, screenshot, or public message.
+4. After the one-time seed, remove the token from Vercel if no further remote seed operation is needed, then redeploy.
+   The production endpoint will fail closed while it is absent.
 
-**Simpler alternative:** disable force reseeding in production and seed the production database from a trusted local
-terminal before deploying. Leave only the safe non-force behavior available if the app requires it.
-
-If you use an AI coding assistant, you can paste this task into it while the project folder is open:
-
-> Protect `POST /api/system/seed` before public deployment. A request with `force: true` must require a server-only
-> `SEED_ADMIN_TOKEN` and `Authorization: Bearer <token>`. Return 401 when missing/incorrect, do not log the token, and
-> compare secrets safely (handle unequal lengths without throwing). If production has no token configured, reject
-> force-seeding rather than allowing it. Preserve the existing local development seed flow. Add route tests for
-> missing token, wrong token, correct token, and missing production configuration. Do not put the token in any
-> `NEXT_PUBLIC_` variable. Run Vitest and TypeScript checks.
-
-After making the change:
-
-1. Test that a force request without the secret is rejected and does not change data.
-2. Test that the authorized one-time seed works in a controlled environment.
-3. Never include the secret in a URL, browser JavaScript, Git commit, screenshot, or public message.
-4. Add the token to your deployment provider's server-side environment variables. To use it from PowerShell, set it
-   only in that terminal session:
-
-   ```powershell
-   $env:SEED_ADMIN_TOKEN = "paste-your-secret-here"
-   ```
-
-   Do not save the command with the real token in a `.ps1` file or commit it. Prefer a REST client that sends the
-   `Authorization` header rather than a browser address bar. After the one-time seed, remove the token from your
-   terminal session with:
-
-   ```powershell
-   Remove-Item Env:SEED_ADMIN_TOKEN
-   ```
-
-If you do not know how to implement this safely, do not expose the public seed endpoint. Ask for help with this exact
-task before moving to deployment.
-
-## Stage 5 — [~] Required commands pass; resolve the test-count target
+## Stage 5 — [x] Required code checks pass; test-count target met
 
 With the development server stopped, run these from the project root. Wait for each to finish:
 
@@ -262,12 +231,11 @@ For the PowerShell assignment, replace the example value privately in your termi
 `DATABASE_URL` set because server-side modules load the database configuration during build collection.
 
 Expected: Vitest reports all tests passing, type generation succeeds, TypeScript prints no errors, and the build ends
-with the route table and exit code 0. The current documented suite has 32 tests; the original P1-2 acceptance text
-asks for 35 or more. Add at least three focused route/insight tests or update the acceptance criterion explicitly before
-calling that exact acceptance number complete.
+with the route table and exit code 0. **Verified here:** on 2 January 2027, Vitest (39 tests), Next type generation, TypeScript, and production build all
+passed. The test-count target (35+) is met. Rerun the commands after any further code changes.
 
-**Already done here:** on 1 January 2027, Vitest (32 tests), Next type generation, TypeScript, and production build all
-passed. The exact 35-test acceptance target is still unresolved.
+`npm run lint` passed on 2 January 2027 after the Draft Studio effects were simplified. Repeat it with the other code
+checks before release.
 
 If any command fails, stop and address that error before continuing. Do not hide or ignore TypeScript or build errors.
 
@@ -374,10 +342,12 @@ npm run dev
 Open `http://localhost:3000` and confirm it works. When finished, stop the server. You may remove only the specific
 temporary folder `DraftVault-check` after confirming its exact path; never recursively delete your real project folder.
 
-## Stage 8 — [ ] Deploy a public demo
+## Stage 8 — [~] Public demo is reachable; finish private-window and flow checks
 
-This example uses GitHub + Vercel for the Next.js app and a hosted PostgreSQL service such as Neon. Other providers
-work, but menu names may differ.
+The deployment URL provided is https://draftvault-two.vercel.app/. The home page is reachable and `/api/health`
+returned `{"ok":true}` on 2 January 2027. That confirms basic availability only; it does not verify every route,
+database-backed action, or private-window behavior. Continue with the checks in 8D. This example uses GitHub + Vercel
+for the Next.js app and a hosted PostgreSQL service such as Neon. Other providers work, but menu names may differ.
 
 ### 8A. Prepare the database
 
@@ -399,7 +369,7 @@ work, but menu names may differ.
 3. Keep the detected Next.js framework settings unless Vercel reports a specific issue.
 4. Open **Environment Variables** in project settings and add:
    - `DATABASE_URL` = production PostgreSQL connection string
-   - `SEED_ADMIN_TOKEN` = a long random secret only if you implemented the protected seed route
+   - `SEED_ADMIN_TOKEN` = a long random server-side secret for production seed requests
 5. Mark variables for **Production** and **Preview** only as needed. Do not prefix secrets with `NEXT_PUBLIC_`.
 6. Click **Deploy** and wait for the deployment to finish.
 7. If the build fails because `DATABASE_URL` is missing, add it to the correct environment, save, and redeploy.
@@ -421,14 +391,16 @@ production, seed the database through the approved trusted method instead.
 
 Open a private/incognito browser window and verify:
 
-- The home page loads.
-- `/draft/1` loads and starts in the expected seeded Game 3 state.
-- `/scouting` and `/scouting/2` load.
+- The home page loads. **verified** at the deployment URL above on 2 January 2027.
+- Open the intended seeded BO3 board and verify its current ID and Game 3 state; do not assume the deployed series ID
+  is `1`.
+- `/scouting` loads. **Verified** at the deployment URL above on 2 January 2027. `/scouting/2` and private-window
+  behavior still need verification.
 - `/docs` loads.
-- `/api/health` returns `{"ok":true}`.
+- `/api/health` returns `{"ok":true}`. **Verified** at the deployment URL above on 2 January 2027.
 - An illegal fearless action is rejected and no event is added.
-- CSV export at `/api/export/1?format=csv` downloads a readable file.
-- `/draft/1/review` loads and either shows the review or its honest empty state.
+- CSV export at `/api/export/<verified-series-id>?format=csv` downloads a readable file.
+- `/draft/<verified-series-id>/review` loads and either shows the review or its honest empty state.
 - `?mode=present` on a draft URL disables editing.
 - The site works on a phone-sized screen and at desktop width.
 
@@ -448,11 +420,10 @@ rules engine, analysis, and coaching workflow. Label the source honestly and fol
 
 ### 9A. GRID: replace the local-file adapter with a real importer (optional)
 
-Current state: `scripts/grid-import.ts` reads a local JSON file and only checks that `GRID_API_KEY` exists. It does not
-make an HTTP request to GRID, so this is **not an official-data integration**. A local file is not proof that its rows
-came from GRID. The script's CLI uses `--file`; the older `docs/GRID_IMPORT.md` example with `--from` and `--patch` does
-not match the current script. **Do not use the script's `--series` option on a real or demo series:** it deletes
-matching draft-event rows and writes replacements, which violates DraftVault's append-only event-log rule.
+Current state: `scripts/grid-import.ts` reads a local JSON file and imports match aggregates only. It does not call or
+authenticate to GRID, and it cannot verify that a file came from GRID. It does not import draft events; the `--series`
+option is rejected to protect the append-only event log. The scouting UI does not yet distinguish imported sources, so
+do not import external data into the shared demo database. This is **not an official-data integration**.
 
 To complete this properly:
 
@@ -621,15 +592,17 @@ Do not mark a box until you personally verify it:
 
 - [x] Root `.env` exists and Git ignores it.
 - [x] Supabase PostgreSQL schema push reported success.
-- [~] Overview, scouting, and draft rendered in a local preview; `/api/health` and flow checks remain.
+- [~] Overview, scouting, and draft rendered in a local preview; deployed home page, `/scouting`, and `/api/health`
+      respond; remaining routes and end-to-end flows still need checks.
 - [ ] Illegal fearless action is rejected; CSV export works.
-- [ ] Seed route protected or disabled in production.
-- [x] Vitest (32 tests), type generation, TypeScript, and production build passed on 1 January 2027.
-- [ ] Resolve the documented 35-test acceptance target or update that criterion.
+- [~] Seed route protection is implemented locally; configure the production token and redeploy before calling the
+      public instance protected.
+- [x] Vitest (39 tests), type generation, TypeScript, and production build passed on 2 January 2027.
+- [x] The documented 35-test target is met (39 passing tests).
 - [ ] Every commit contains no secrets.
 - [~] A Git remote exists; public visibility and pushed state are unverified.
 - [ ] Fresh clone installs and starts.
-- [ ] Public deployment works in a private browser window.
+- [~] Public deployment at `https://draftvault-two.vercel.app/` responds; private-window and full flow checks remain.
 - [ ] If using GRID, authorized import and source labels are verified; otherwise, synthetic data and model limitations
       are clearly disclosed.
 - [ ] Screenshots and judge instructions are ready.

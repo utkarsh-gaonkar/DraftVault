@@ -65,8 +65,8 @@ export default function DocsPage() {
               "D7–8 · Draft Studio UI: ladder, pool board, clock, role slots, auto-turn assistant, keyboard flow.",
               "D9 · Insights engine: tendencies, ban priority, pool depth, call-out rules, counter heuristics, dossier pages.",
               "D10 · Plan cards, series ruleset (bans/swap/format), export JSON/CSV/print sheet.",
-              "D11 · GRID import adapter (or documented import contract), error states, empty states, responsive pass.",
-              "D12 · Polish: a11y contrast, loading skeletons, README architecture diagram, .junie/.air evidence committed.",
+              "D11 · GRID integration requires authorized access; the current local-file adapter is not a live feed.",
+              "D12 · Polish: a11y contrast, loading skeletons, README architecture diagram, and responsive checks.",
               "D13 · 3-minute demo video, screenshot pack, methodology write-up, AI workflow story, Devpost draft.",
               "D14 · Buffer day: judge-perspective dry run, bug fixes, submit early (deadline 12 Jan 2027, 11:00 PT).",
             ].map((s, i) => (
@@ -85,7 +85,7 @@ export default function DocsPage() {
               <li>Solves a rule the target audience changed recently — high recency, low tooling coverage.</li>
               <li>Engine is testable and demonstrably correct on screen (illegal actions get rejected live).</li>
               <li>Works with zero external API keys → no demo-day rate-limit or auth failure.</li>
-              <li>GRID adapter keeps the &quot;official data&quot; box tickable without blocking the build.</li>
+              <li>GRID remains optional; the current demo labels its synthetic scouting data rather than implying official data.</li>
             </ul>
             <div className="eyebrow mb-1">Cons / risks</div>
             <ul className="list-disc pl-4 text-mute">
@@ -119,7 +119,7 @@ export default function DocsPage() {
                   "Series ruleset (bans/swap/format)",
                   "JSON / CSV / print export",
                   "Series simulator",
-                  "26-test engine suite (Vitest)",
+                  "39-test engine + route suite (Vitest)",
                   "Docs route + rubric map",
                 ].map((x) => (
                   <Chip key={x} tone="mint">✓ {x}</Chip>
@@ -129,13 +129,12 @@ export default function DocsPage() {
             <div>
               <div className="eyebrow mb-2">Remaining (in order)</div>
               <ol className="list-decimal pl-4 text-[12.5px] text-mute">
-                <li>GRID loader: map official VALORANT/LoL feeds into <code className="text-ice">matches</code> + <code className="text-ice">draft_events</code>.</li>
-                <li>Real opponent roster names + current patch pool import.</li>
-                <li>Model calibration against our own game log (fit coefficients, report Brier score).</li>
-                <li>Multi-user / read-only booth view + live broadcast overlay mode.</li>
-                <li>PnL-style post-series review: &quot;what did the fearless lock cost us&quot;.</li>
-                <li>Accessibility pass, mobile coach view, API integration tests against a test database.</li>
-                <li>Submission pack: repo cleanup, 3-min video, methodology, AI story, screenshots.</li>
+                <li>Deploy the protected seed handler and verify all key flows in a private browser.</li>
+                <li>Confirm the public repository is current and the license is visible.</li>
+                <li>Prepare screenshots, judge instructions, and the 3-minute demo video.</li>
+                <li>Personalize the JetBrains workflow story with tools actually used; do not treat configuration files or access codes as proof.</li>
+                <li>Optional: integrate authorized GRID data with provenance labels; no live feed is connected now.</li>
+                <li>Optional: complete the accessibility/mobile audit and model calibration only with suitable real data.</li>
               </ol>
               <p className="mt-3 text-[12.5px]">
                 Full step-by-step version lives in <code className="text-ice">docs/CHECKLIST.md</code>.
@@ -144,32 +143,21 @@ export default function DocsPage() {
           </div>
         </Panel>
 
-        <Panel className="xl:col-span-12" title="JetBrains / AI workflow (bonus-prize angle)">
-          <div className="grid grid-cols-1 gap-3 text-[12.5px] md:grid-cols-3">
-            <div className="rounded-lg border border-edge bg-panel2/40 p-3">
-              <b className="text-ice">WebStorm</b>
-              <p className="mt-1 text-mute">Primary IDE: typed Drizzle schema refactors, the pure rules engine under test, and the React/Next component graph with real rename/type safety instead of grep.</p>
-            </div>
-            <div className="rounded-lg border border-edge bg-panel2/40 p-3">
-              <b className="text-ice">DataGrip</b>
-              <p className="mt-1 text-mute">Inspecting the event log vs derived series state, and validating the aggregate queries behind the dossier (ban rate per game, pool depth per role).</p>
-            </div>
-            <div className="rounded-lg border border-edge bg-panel2/40 p-3">
-              <b className="text-ice">JetBrains Air + Junie</b>
-              <p className="mt-1 text-mute">Air for the spec → tasks → review loop; Junie for the boilerplate-heavy layers (schema, route handlers, fixture generator) with human review on every rules-engine change, because that logic must be provably right.</p>
-            </div>
-          </div>
+        <Panel className="xl:col-span-12" title="JetBrains / AI workflow (personalize before submission)">
+          <p className="text-[12.5px] text-mute">
+            The repository includes an AI workflow story template. Fill it with the JetBrains tool you personally used,
+            the specific work it supported, and evidence from this project. The installed configuration and access
+            codes alone do not prove tool use; do not submit unverified claims.
+          </p>
         </Panel>
 
         <Panel className="xl:col-span-12" title="Verdict">
           <p className="text-[13px]">
-            <b className="text-mint">Conclusion:</b> the winnable entry is not a bigger dashboard — it is the one tool whose
-            core logic could not live in a spreadsheet. Fearless draft turns a series into three different games, and
-            DraftVault is built around exactly that: an append-only draft log, a deterministic rules engine that refuses
-            illegal states, pool-collapse prediction, and a printed scouting sheet. Everything else (dossier, call-outs,
-            counters, export) hangs off the same data model, so the demo tells one coherent story instead of five
-            features. Ship the GRID import plus the video, and this is a credible Category 2 winner rather than an
-            honorable-mention dashboard.
+            <b className="text-mint">Conclusion:</b> DraftVault is a focused Fearless-draft and scouting prototype with
+            a rules engine, event log, pool-risk signals, and export workflow. The scouting fixtures are synthetic and
+            no live GRID feed is connected. The public home page and scouting page respond, but the protected seed
+            handler still needs to be deployed and end-to-end judging flows need verification. A clear video and an
+            accurate account of the tools actually used will make the product easier to evaluate.
           </p>
           <div className="mt-3 flex gap-2">
             <Link href="/scouting" className="rounded-md border border-edge px-3 py-1.5 text-[12px] text-mute hover:text-white">Open scouting →</Link>

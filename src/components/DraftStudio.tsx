@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CHAMPIONS, CHAMPION_BY_ID, GRADE_WEIGHT } from "@/data/catalog";
 import { ROLES, type Role } from "@/db/schema";
 import type { Driver, TeamProfile } from "@/lib/draftEngine";
@@ -66,46 +66,50 @@ export type Snap = {
 
 const SECONDS = { ban: 30, pick: 25 };
 
-export default function DraftStudio({ initial }: { initial: Snap }) {
+export default function DraftStudio({ initial, initialPresentMode }: { initial: Snap; initialPresentMode: boolean }) {
   const [snap, setSnap] = useState<Snap>(initial);
-  const [presentMode, setPresentMode] = useState(false);
+  const [presentMode] = useState(initialPresentMode);
   const [tab, setTab] = useState<"draft" | "plan" | "export">("draft");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [roleFilter, setRoleFilter] = useState<"ALL" | Role>("ALL");
   const [hideIneligible, setHideIneligible] = useState(true);
-  const [selRole, setSelRole] = useState<Role | null>(initial.openRole);
-  const [left, setLeft] = useState(0);
-  const clock = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    setPresentMode(new URLSearchParams(window.location.search).get("mode") === "present");
-  }, []);
+  const [selectedRole, setSelectedRole] = useState<{ key: string; role: Role | null }>({
+    key: "",
+    role: initial.openRole,
+  });
+  const [clockState, setClockState] = useState<{ key: string; remaining: number }>({ key: "", remaining: 0 });
 
   const games = snap.state.games;
   const [view, setView] = useState<number>(initial.activeGame);
   const active: Game = games.find((g) => g.gameNumber === view) ?? games.find((g) => g.gameNumber === snap.activeGame) ?? games[games.length - 1];
   const live = active.gameNumber === snap.activeGame && !active.complete;
+  const nextPhase = active.nextTurn?.phase;
   const turnKey = `${active.gameNumber}-${active.turns.length}-${active.bans.us.length + active.bans.them.length + active.picks.us.length + active.picks.them.length}`;
+  const roleKey = `${snap.activeGame}-${active.picks.us.length}`;
+  const selRole = selectedRole.key === roleKey
+    ? selectedRole.role
+    : active.picks.us.find((p) => !p.role)?.role ?? snap.openRole;
 
   useEffect(() => {
-    if (clock.current) clearInterval(clock.current);
-    if (!live || !active.nextTurn) return;
-    const total = SECONDS[active.nextTurn.phase];
-    setLeft(total);
-    const id: ReturnType<typeof setInterval> = setInterval(() => setLeft((s) => (s > 0 ? s - 1 : 0)), 1000);
-    clock.current = id;
+    if (!live || !nextPhase) return;
+    const total = SECONDS[nextPhase];
+    const id = setInterval(() => {
+      setClockState((state) => ({
+        key: turnKey,
+        remaining: Math.max(0, (state.key === turnKey ? state.remaining : total) - 1),
+      }));
+    }, 1000);
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turnKey]);
+  }, [turnKey, live, nextPhase]);
 
-  useEffect(() => {
-    setSelRole(active.picks.us.find((p) => !p.role)?.role ?? snap.openRole);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snap.activeGame, active.picks.us.length]);
+  const left = live && active.nextTurn
+    ? (clockState.key === turnKey ? clockState.remaining : SECONDS[active.nextTurn.phase])
+    : 0;
 
   async function act(body: Record<string, unknown>, url = `/api/series/${snap.series.id}/actions`) {
+    if (busy) return;
     if (presentMode) {
       setErr("Present mode is read-only.");
       return;
@@ -120,8 +124,31 @@ export default function DraftStudio({ initial }: { initial: Snap }) {
         setSnap(j);
         if (typeof j.activeGame === "number") setView(j.activeGame);
       }
-    } catch (e) {
-      setErr("Network error — action not written");
+    } catch {
+      setErr("Request failed — check the connection and try again");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function simulateSeries() {
+    if (busy || presentMode) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const response = await fetch(`/api/series/${snap.series.id}/simulate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const result = await response.json();
+      if (!response.ok) setErr(result.error ?? "Simulation failed.");
+      else {
+        setSnap(result);
+        setView(result.activeGame);
+      }
+    } catch {
+      setErr("Simulation request failed — check the connection and try again");
     } finally {
       setBusy(false);
     }
@@ -172,7 +199,7 @@ export default function DraftStudio({ initial }: { initial: Snap }) {
   const probPct = Math.round(snap.score.prob * 100);
 
   return (
-    <div className={`flex flex-col gap-4 ${presentMode ? "present-mode" : ""}`}>
+    <div aria-busy={busy} className={`flex flex-col gap-4 ${presentMode ? "present-mode" : ""}`}>
       {/* Header */}
       <div className="flex flex-wrap items-center gap-3">
         <div>
@@ -187,22 +214,9 @@ export default function DraftStudio({ initial }: { initial: Snap }) {
         </div>
         <div className="ml-auto flex items-center gap-1">
           {!presentMode && <button
-            onClick={async () => {
-              setBusy(true);
-              setErr(null);
-              const r = await fetch(`/api/series/${snap.series.id}/simulate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: "{}",
-              });
-              const j = await r.json();
-              setBusy(false);
-              if (!r.ok) setErr(j.error ?? "simulation failed");
-              else {
-                setSnap(j);
-                setView(j.activeGame);
-              }
-            }}
+            type="button"
+            disabled={busy}
+            onClick={simulateSeries}
             className="mr-1 rounded-md border border-violet/40 bg-violet/10 px-2.5 py-1 text-[11.5px] font-bold text-violet hover:bg-violet/20"
             title="Fill every remaining turn of the series with legal, meta-weighted actions"
           >
@@ -236,8 +250,12 @@ export default function DraftStudio({ initial }: { initial: Snap }) {
       </div>
 
       {err && (
-        <div className="rise rounded-lg border border-rose/40 bg-rose/10 px-3 py-2 text-[12.5px] text-rose">
-          <b>Engine rejected:</b> {err}
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="rise rounded-lg border border-rose/40 bg-rose/10 px-3 py-2 text-[12.5px] text-rose"
+        >
+          <b>Action failed:</b> {err}
         </div>
       )}
 
@@ -391,7 +409,7 @@ export default function DraftStudio({ initial }: { initial: Snap }) {
                       <button
                         key={r}
                         disabled={taken}
-                        onClick={() => setSelRole(r)}
+                        onClick={() => setSelectedRole({ key: roleKey, role: r })}
                         className={`rounded px-1.5 py-0.5 text-[10.5px] font-bold ${
                           taken ? "bg-panel2 text-mute/40 line-through" : selRole === r ? "bg-ice/20 text-ice ring-1 ring-ice/50" : "bg-panel2 text-mute hover:text-white"
                         }`}

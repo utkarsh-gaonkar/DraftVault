@@ -43,8 +43,9 @@ Sponsor Cloud9 Esports; administrator Devpost; data partner GRID; tooling partne
 2. **LoL** — Macro scouting & draft management system. ← **OUR ENTRY**
 3. **Event mini game** — booth-playable game (Rider recommended, original assets required).
 
-**Bonus prize (optional, +$1,000):** best AI-powered workflow story — a URL to a write-up or video explaining how
-JetBrains IDEs / Junie / Air accelerated the build. We submit `docs/AI_SHOWCASE.md`.
+**Bonus prize (optional, +$1,000):** best AI-powered workflow story — a URL to a write-up or video explaining how a
+JetBrains tool actually accelerated the build. Personalize `docs/AI_SHOWCASE.md`; access codes and configuration files
+alone do not establish tool usage.
 
 Prize pool $25,000: $6,000 + $2,000 runner-up per category, plus $1,000 for the bonus prize. Category winners also get a
 GDC Festival Pass, flights + hotel, a JetBrains All Products Pack, a GRID Premium Media Package and Cloud9 store credit.
@@ -64,10 +65,10 @@ GDC Festival Pass, flights + hotel, a JetBrains All Products Pack, a GRID Premiu
 
 | Criterion | What judges ask | Our answer |
 | --- | --- | --- |
-| Technological Implementation | Skilled, non-trivial use of JetBrains tools; genuine effort | Pure rules engine + Postgres event sourcing + server-side enforcement (409 on illegal draft actions); 26-test Vitest suite; strict TypeScript |
+| Technological Implementation | Skilled, non-trivial use of JetBrains tools; genuine effort | Pure rules engine + Postgres event sourcing + server-side enforcement (409 on illegal draft actions); 39-test Vitest suite; strict TypeScript. Name only JetBrains tools personally used. |
 | Design | Complete, coherent product — not a proof of concept | Four-surface product: overview → dossier → live board → export; print stylesheet; no placeholder content |
 | Potential Impact | Credible, specific problem for a real audience | LoL coaching staff; fearless series state + prep time; measurable: illegal states impossible, prep in minutes |
-| Quality of the Idea | Novel vs existing concepts | Pool-collapse prediction, fearless branch risk, driver-explained model — none present in public LoL tooling |
+| Quality of the Idea | Novel vs existing concepts | Fearless-specific pool-collapse prediction, branch risk, and driver-explained recommendations; avoid claiming market-wide novelty without research. |
 | Presentation | Video shows it working end-to-end | Scripted 3-minute walkthrough with a live rules-violation demo (§9.2) |
 
 ### 1.5 IP / data rules we must respect
@@ -197,12 +198,13 @@ per-role pool depth, flex threats, playstyle indices and generated `callouts[]` 
 | GET | `/api/scouting/:teamId` | dossier JSON |
 | GET | `/api/teams` | team list |
 | GET | `/api/export/:seriesId?format=json\|csv` | audit log / draft log + plans |
-| POST | `/api/system/seed` | `{"force":true}` rebuilds the reference dataset (resets sequences, so ids stay stable) |
+| POST | `/api/system/seed` | rebuilds reference data; production requires the server-side `SEED_ADMIN_TOKEN` |
 
 ### 3.6 Stack
 
 Next.js 16 (App Router) · React 19 · TypeScript strict · Drizzle ORM + PostgreSQL · Tailwind CSS v4 (`@theme` tokens)
-· Vitest. No auth, no external API keys, no server-side secrets required for the demo.
+· Vitest. No user login or third-party API key is required; PostgreSQL needs `DATABASE_URL`, and production seed
+operations require the server-side `SEED_ADMIN_TOKEN`.
 
 ---
 
@@ -248,7 +250,7 @@ Screen layout → `components/*`. Nothing else should contain draft logic.
 ### 5.1 Verified working (evidence from a live run)
 
 - `npx next typegen`, `npx tsc --noEmit`, `npm run build` — all clean.
-- `npx vitest run` — **26 tests passing** over the engine.
+- `npx vitest run` — **39 tests passing** across the engine and mocked route handlers (2 Jan 2027).
 - Illegal actions rejected with `409` and a human reason:
   - fearless-locked pick → `FEARLESS VIOLATION: <champion> was already played this series.`
   - wrong phase → `It is pick time, not ban time.`
@@ -265,18 +267,23 @@ Screen layout → `components/*`. Nothing else should contain draft logic.
 
 ### 5.2 Known issues / tech debt (safe to fix, low risk)
 
-1. `src/lib/insights.ts` — priority-ban wording now distinguishes released-pick win rate from missing pick data.
-2. `src/lib/repo.ts` no longer exports the throwaway `catalogStats()` query.
-3. `DraftStudio` consumes `seriesSnapshot().championGrades`, with a per-champion pool grade rather than top-4 fallback.
-4. `eslint` is not part of the validation gate; some unused imports remain. Not blocking.
-5. No integration tests for the route handlers (engine logic is covered; the HTTP layer is not).
-6. Champion art needs network access; the initials fallback works but is visually plain.
+1. The seed endpoint now requires `SEED_ADMIN_TOKEN` in production and fails closed if it is missing; the fix still
+   needs to be pushed and deployed before the public instance is protected.
+2. No live GRID API integration; the JSON adapter imports match aggregates only, does not verify provenance, and does
+   not import draft events. The `--series` option is rejected.
+3. Route tests are mocked; a production-like disposable-database smoke test is still needed.
+4. The full accessibility, contrast, keyboard-only, and responsive audits are still manual work.
+5. Champion art needs network access; the initials fallback works but is visually plain.
 
 ---
 
 ## 6. Remaining work — prioritised backlog
 
-Implementation status update: P1-2, P1-3, P1-4 and P2-1/P2-2/P2-6 are implemented in this working copy. P0 deployment/repository/video/submission and the live official GRID endpoint remain external human actions.
+Implementation status update (2 Jan 2027): P1-2, P1-3, P1-4, P2-1 and P2-6 are implemented in this working copy;
+Vitest reports 39 passing tests. P2-2/P2-3/P2-5 have code in place but still need manual accessibility/responsive/empty
+state verification; P2-4 needs a verified patch data source. The seed-route protection is implemented locally but must
+be deployed. The public demo responds, but full flows, repository publication, video, and submission require
+verification. A live GRID endpoint remains optional and requires authorized access.
 
 Each task lists goal, files, steps and acceptance criteria. Work top-down; P0 blocks submission.
 
@@ -284,10 +291,11 @@ Each task lists goal, files, steps and acceptance criteria. Work top-down; P0 bl
 
 #### P0-1 · Deploy a public demo
 - **Goal:** a URL judges can open, with a seeded database.
-- **Steps:** provision Postgres (Neon/Supabase/Railway); set `DATABASE_URL`; `npx drizzle-kit push`; deploy
-  (Vercel/Cloudflare); hit `POST /api/system/seed` once with `{"force":true}`; smoke-test `/`, `/draft/1`, `/scouting/2`.
-- **Accept:** incognito browser loads `/draft/1`, the board shows Game 3 in progress, an illegal pick shows the 409
-  banner, CSV download works.
+- **Status:** `https://draftvault-two.vercel.app/` home, scouting, and `/api/health` responded on 2 Jan 2027.
+- **Steps remaining:** configure server-side `SEED_ADMIN_TOKEN`, push/redeploy the protected handler, then verify the
+  actual seeded board ID and smoke-test `/`, the draft, scouting/dossier, illegal action rejection, and CSV export in a
+  private browser.
+- **Accept:** those flows work on the deployed version; verify the active series ID rather than assuming it is `1`.
 
 #### P0-2 · Publish the repository
 - **Goal:** public repo, license detectable in the GitHub About panel.
@@ -321,7 +329,8 @@ Each task lists goal, files, steps and acceptance criteria. Work top-down; P0 bl
 - **Files:** new test beside `src/app/api/series/[id]/actions/route.ts`, `vitest.config.ts`.
 - **Steps:** use a test DB (or mock `repo.ts`); assert 409 for the four rejection classes, 200 + snapshot shape for a
   legal pick, and that `result` is rejected before the draft is complete.
-- **Accept:** `npx vitest run` green; total ≥ 35 tests.
+- **Status:** implemented with mocked action and seed route tests; 39 total tests passed on 2 Jan 2027. A real
+  disposable-database integration run remains desirable.
 
 #### P1-3 · Calibration honesty
 - **Goal:** make the model defensible in front of a coach.
@@ -365,7 +374,8 @@ Each task lists goal, files, steps and acceptance criteria. Work top-down; P0 bl
 - Don't add Riot artwork, audio or client assets to the repo.
 - Don't hardcode ban counts or turn order in components — read them from the series config.
 - Don't introduce a new state store for series state; it is derived, by design.
-- Don't add auth, payments, analytics or a design system; this is a scoped hackathon prototype.
+- Don't add user login, payments, analytics or a design system; this is a scoped hackathon prototype. The seed endpoint's
+  server-side admin token is an operational safeguard, not user authentication.
 
 ---
 
@@ -374,7 +384,7 @@ Each task lists goal, files, steps and acceptance criteria. Work top-down; P0 bl
 Run all four from the project root; every one must exit 0.
 
 ```bash
-npx vitest run                    # engine suite (26+ tests)
+npx vitest run                    # engine and mocked route suite (39 tests at last verification)
 npx next typegen
 npx tsc --noEmit --pretty false
 npm run build
@@ -387,9 +397,10 @@ npm run start                     # or the platform preview
 curl -s localhost:3000/api/health # {"ok":true}
 ```
 
-Manual smoke list: `/`, `/draft/1`, `/draft/2`, `/scouting`, `/scouting/2`, `/docs` all 200 · an illegal pick shows the
-rejection banner · `undo` rewinds one action · `/api/export/1?format=csv` opens in a spreadsheet · `POST
-/api/system/seed {"force":true}` leaves `/draft/1` working with the same ids.
+Manual smoke list: `/`, the current draft series, `/scouting`, a dossier, and `/docs` load · an illegal pick shows the
+rejection banner · `undo` rewinds one action · CSV export opens in a spreadsheet. The local development seed reset
+works without a token; production seed requests require a configured token. Verify actual series IDs rather than
+assuming they remain stable on the shared deployment.
 
 ---
 
@@ -406,7 +417,7 @@ rejection banner · `undo` rewinds one action · `/api/export/1?format=csv` open
 | Methodology write-up | `docs/METHODOLOGY.md` |
 | Demo video | YouTube ≤ 3:00 (P0-3) |
 | Bonus: AI workflow story | `docs/AI_SHOWCASE.md` (or the deployed `/docs` section) |
-| JetBrains tools used | WebStorm, DataGrip, JetBrains Air, AI Coding Agent Junie — evidence in `.idea/`, `.junie/`, `.air/` |
+| JetBrains tools used | Complete from personally verified tool use; configuration files are not proof of usage. |
 | Testing instructions | README §Getting started + `docs/SUBMISSION_COPY.md` |
 
 ### 9.2 Video shot list (3:00 max)

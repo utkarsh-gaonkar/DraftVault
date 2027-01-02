@@ -8,7 +8,7 @@ walkthrough, including local PostgreSQL setup, safe GitHub publishing, deploymen
 ## A. Product / engineering
 
 - [x] Postgres schema (teams, players, player_pools, champions, matches, series, draft_events, draft_plans)
-- [x] Deterministic seed (`src/db/seed.ts`) — idempotent, `force` rebuild via `POST /api/system/seed`
+- [x] Deterministic seed (`src/db/seed.ts`) — idempotent; production `POST /api/system/seed` requires the server-side `SEED_ADMIN_TOKEN` and fails closed if it is missing
 - [x] Fearless turn generator (snake bans, 1-2-2 pick ladder, per-game swap, side rotation)
 - [x] Server-side validation of every draft action (409 + reason on illegal state)
 - [x] Derived series state from the append-only event log (undo / reset / result)
@@ -25,14 +25,16 @@ walkthrough, including local PostgreSQL setup, safe GitHub publishing, deploymen
 - [x] Series ruleset editor (format, fearless, ban counts, first-pick side, swap per game, notes)
 - [x] Export: `GET /api/export/:id?format=json|csv` + print-ready series sheet
 - [x] `GET /api/health`, typed route handlers, no `any` in the domain core
-- [x] **Vitest** — engine plus mocked route-handler tests; 32 passing tests.
-- [~] **GRID import** — adapter added as `scripts/grid-import.ts` with `source`, `gameUid`, and payload hash fields;
-      connect an official GRID endpoint/fixture feed before production import.
+- [x] **Vitest** — engine plus mocked route-handler tests; 39 passing tests (2 January 2027).
+- [~] **GRID import** — local JSON adapter writes match aggregates only; no GRID API calls, provenance verification,
+      source-aware UI, or draft-event import. `--series` is rejected. Authorized live integration remains optional.
 - [ ] **Live patch pools** — weekly job or manual script that refreshes champion `metaTier` and pool grades.
 - [~] **Calibration** — snapshot exposes explicit uncalibrated provenance and sample size; coefficient fitting/Brier scoring remain measured-work items.
 - [x] **Booth view** — `?mode=present` disables editing and enlarges tiles.
-- [~] **Accessibility** — visible focus ring and tile aria labels added; full keyboard/contrast audit remains.
-- [ ] **Error/loading states** — optimistic lock disabled during `busy`, inline retry on failed POST.
+- [~] **Accessibility** — focus styling, tile labels, server-rendered present mode, and an announced error alert are
+      implemented; full keyboard/contrast audit remains.
+- [~] **Responsive / error states** — layouts collapse at narrow breakpoints and draft/simulation failures are shown;
+      mobile-size, network failure/retry, and empty-state behavior still need manual verification.
 
 ## B. Hackathon deliverables (Devpost form)
 
@@ -43,7 +45,8 @@ walkthrough, including local PostgreSQL setup, safe GitHub publishing, deploymen
 - [x] AI-workflow story (`docs/AI_SHOWCASE.md` + `/docs` route section) — bonus prize URL
 - [x] JetBrains evidence folders committed (`.junie/`, `.air/`, `.idea/`)
 - [ ] **Public code repository URL** — push to GitHub, set public, confirm the license badge renders in the About box
-- [ ] **Working demo URL** — deploy (Vercel/Cloudflare/own host) with a seeded Postgres; verify on a phone
+- [~] **Working demo URL** — `https://draftvault-two.vercel.app/` home, scouting, and health responded on 2 Jan 2027;
+      redeploy the seed-route fix and verify full flows/incognito/mobile
 - [ ] **Text description** (~300 words): features + which JetBrains tool did what — draft in `docs/SUBMISSION_COPY.md`
 - [ ] **Demo video ≤ 3:00**, public on YouTube — shot list in `docs/CHECKLIST.md#E`
 - [ ] Screenshots for the submission gallery (board, dossier, plan cards, print sheet)
@@ -67,8 +70,9 @@ npm run build
 npm run start          # then: curl localhost:3000/api/health
 ```
 
-- [ ] all four commands exit 0
-- [ ] `/`, `/scouting`, `/scouting/2`, `/draft/1`, `/docs` render with data
+- [x] Vitest (39 tests), Next type generation, TypeScript, and production build exited 0 on 2 Jan 2027; `npm run lint`
+      also passed. Rerun before release.
+- [ ] `/`, `/scouting`, the intended dossier, verified draft series, and `/docs` render with data in a private browser
 - [ ] illegal fearless pick shows a rejection banner
 - [ ] CSV download opens correctly in a spreadsheet app
 - [ ] print preview produces a readable series sheet

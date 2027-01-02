@@ -28,7 +28,9 @@ priority bans, per-role pool depth (the fearless attack surface), flex ambiguity
 call-outs with evidence and an action, plus counter suggestions against their comfort picks. Modular plan cards hold one
 strategy per game, and the whole series exports to JSON, CSV or a print-ready sheet.
 
-Built with WebStorm, DataGrip, JetBrains Air and Junie. No API keys required to run the demo.
+**JetBrains tools used:** Replace this line with the JetBrains tool(s) you personally used and the specific work each
+helped with. Do not list access you received or tools you did not actually use. The app requires a PostgreSQL
+connection for local setup; no GRID API key is needed for the synthetic demo.
 
 ## Methodology (short version)
 
@@ -38,11 +40,11 @@ argue with it. Details in `docs/METHODOLOGY.md`.
 
 ## JetBrains tools used
 
-`docs/AI_SHOWCASE.md` — WebStorm (typed engine + refactor safety), JetBrains Air (spec → tasks → reviewed diffs),
-Junie (schema, route handlers, fixture generator, test scaffolds), DataGrip (log-vs-derived-state reconciliation).
+`docs/AI_SHOWCASE.md` — personalize this story with only verified JetBrains tool usage and concrete examples.
 
 ## Testing instructions
 
-Open `/`, click **Open live board** (a seeded BO3 is already in Game 3), then try to select a champion carrying a red
-strike to see the engine reject an illegal fearless action. Rebuild the reference dataset with
-`POST /api/system/seed {"force":true}`. No credentials required.
+Open `/` and choose the intended seeded BO3 board. Verify its current series ID and that it is in Game 3; the home-page
+resume link may point to a different planning board. Then try to select a champion carrying a red strike to see the
+engine reject an illegal fearless action. In local development, rebuild the reference dataset with `POST /api/system/seed {"force":true}`. Production seed
+requests require the server-side `SEED_ADMIN_TOKEN`; do not include it in the submission or browser code.

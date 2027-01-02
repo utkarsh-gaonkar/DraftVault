@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import { db } from "../src/db";
-import { draftEvents, matches, teams, type Role } from "../src/db/schema";
+import { matches, teams, type Role } from "../src/db/schema";
 
 type ImportRow = {
   gameUid: string;
@@ -39,17 +39,18 @@ function arg(name: string) {
 }
 
 async function main() {
-  if (!process.env.GRID_API_KEY) {
-    throw new Error("GRID_API_KEY is required for an official import");
+  if (process.argv.includes("--series")) {
+    throw new Error("Draft-event imports are disabled; imported events must preserve source order and pass validateAction().");
   }
   const file = arg("--file");
   const teamTag = arg("--team");
-  const seriesId = Number(arg("--series") ?? "0");
-  if (!file || !teamTag) throw new Error("Usage: npx tsx scripts/grid-import.ts --team C9 --file ./grid-games.json [--series 1]");
+  if (!file || !teamTag) {
+    throw new Error("Usage: npx tsx scripts/grid-import.ts --team C9 --file ./games.json");
+  }
 
   const payload = JSON.parse(readFileSync(file, "utf8")) as ImportRow[];
   const rows = Array.isArray(payload) ? payload : (payload as unknown as { games: ImportRow[] }).games;
-  if (!Array.isArray(rows)) throw new Error("GRID fixture must be a JSON array or contain a games array");
+  if (!Array.isArray(rows)) throw new Error("Import file must be a JSON array or contain a games array");
 
   const [team] = await db.select().from(teams).where(eq(teams.tag, teamTag));
   if (!team) throw new Error(`Unknown team tag: ${teamTag}`);
@@ -63,7 +64,7 @@ async function main() {
     const values = {
       teamId: team.id,
       opponentName: row.opponentName,
-      event: row.event ?? "Official GRID import",
+      event: row.event ?? "Local JSON import",
       patch: row.patch ?? "unknown",
       gameNumber: row.gameNumber ?? 1,
       fearless: row.fearless ?? true,
@@ -87,7 +88,7 @@ async function main() {
       theirPicks: row.theirPicks,
       theirBans: row.theirBans,
       gameUid: row.gameUid,
-      source: "GRID",
+      source: "local-json",
       payloadHash,
     };
     const [existing] = await db
@@ -101,25 +102,8 @@ async function main() {
       await db.insert(matches).values(values);
       inserted++;
     }
-
-    if (seriesId > 0) {
-      await db.delete(draftEvents).where(and(eq(draftEvents.seriesId, seriesId), eq(draftEvents.gameUid, row.gameUid)));
-      let slot = 1;
-      for (const championId of row.ourBans) {
-        await db.insert(draftEvents).values({ seriesId, gameUid: row.gameUid, gameNumber: row.gameNumber ?? 1, phase: "ban", side: "us", slot: slot++, championId, role: null, auto: false });
-      }
-      for (const championId of row.theirBans) {
-        await db.insert(draftEvents).values({ seriesId, gameUid: row.gameUid, gameNumber: row.gameNumber ?? 1, phase: "ban", side: "them", slot: slot++, championId, role: null, auto: false });
-      }
-      for (const pick of row.ourPicks) {
-        await db.insert(draftEvents).values({ seriesId, gameUid: row.gameUid, gameNumber: row.gameNumber ?? 1, phase: "pick", side: "us", slot: slot++, championId: pick.championId, role: pick.role, auto: false });
-      }
-      for (const pick of row.theirPicks) {
-        await db.insert(draftEvents).values({ seriesId, gameUid: row.gameUid, gameNumber: row.gameNumber ?? 1, phase: "pick", side: "them", slot: slot++, championId: pick.championId, role: pick.role, auto: false });
-      }
-    }
   }
-  console.log(JSON.stringify({ imported: inserted, updated, source: "GRID", syntheticDefaultPreserved: true }));
+  console.log(JSON.stringify({ imported: inserted, updated, source: "local-json" }));
   process.exit(0);
 }
 
